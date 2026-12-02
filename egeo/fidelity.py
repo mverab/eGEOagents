@@ -59,7 +59,9 @@ import re as _re
 _MD_LINK = _re.compile(r"!?\[[^\]]*\]\(([^\s)]+)")
 _AUTOLINK = _re.compile(r"<(https?://[^>\s]+)>")
 _BARE = _re.compile(r"https?://[^\s)>\]\"']+")
-_NUM = _re.compile(r"(?<![\w.])[$€£]?\d[\d,]*(?:\.\d+)?%?")
+_NUM = _re.compile(r"(?<![a-zA-Z0-9_.])[$€£]?\d[\d,]*(?:\.\d+)?%?")
+_AR_DIGITS_MAP = str.maketrans("٠١٢٣٤٥٦٧٨٩٪", "0123456789%")
+_AR_DIAC_FID = _re.compile(r"[\u064B-\u065F\u0670\u0640]")
 _WORD = _re.compile(r"\w+")
 
 
@@ -95,9 +97,10 @@ def extract_invariants(text: str) -> Invariants:
     links = _links(prose)
     for u in sorted(links, key=len, reverse=True):
         prose = prose.replace(u, " ")
-    numbers = frozenset(_re.sub(r"[$€£,]", "", n) for n in _NUM.findall(prose))
+    prose_norm = prose.translate(_AR_DIGITS_MAP)
+    numbers = frozenset(_re.sub(r"[$€£,]", "", n) for n in _NUM.findall(prose_norm))
     rows = sum(1 for ln in text.split("\n") if ln.strip().startswith("|"))
-    return Invariants(heading, links, numbers, rows, blocks, len(_WORD.findall(text)))
+    return Invariants(heading, links, numbers, rows, blocks, len(_WORD.findall(_AR_DIAC_FID.sub("", text))))
 
 
 def check_fidelity(original: str, rewritten: str, *, min_ratio: float = MIN_RATIO, max_ratio: float = MAX_RATIO) -> FidelityResult:

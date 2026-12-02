@@ -37,8 +37,11 @@ class Section:
     word_count: int
 
 
+_AR_DIACRITICS_RE = re.compile(r"[\u064B-\u065F\u0670\u0640]")
+
 def count_words(text: str) -> int:
-    return len(WORD_RE.findall(text))
+    cleaned = _AR_DIACRITICS_RE.sub("", text)
+    return len(WORD_RE.findall(cleaned))
 
 
 def _fence(line: str):
