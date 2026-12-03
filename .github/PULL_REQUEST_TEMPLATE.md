@@ -15,10 +15,24 @@
 - [ ] No GEO methodology changes
 
 ## Testing
-<!-- Describe the tests you ran and how to reproduce them -->
-- [ ] Unit tests pass
-- [ ] Integration tests pass
+<!-- Required. Run the FULL suite yourself and paste the result. See CONTRIBUTING.md > Test Evidence -->
+- [ ] I ran `python -m pytest tests/ -q` on the commit below
+- [ ] I added tests for the new behaviour
 - [ ] Manual testing completed
+
+Commit:
+Summary line (e.g. `354 passed, 1 skipped`):
+
+## Third-Party Provider
+<!-- Only if this PR makes E-GEO call an external commercial service. Otherwise delete this section. -->
+<!-- See CONTRIBUTING.md > Third-Party Provider Integrations. PRs that meet neither admission criterion are closed. -->
+- Admission criterion claimed, (a) new capability or (b) user issue, and why:
+- My affiliation with the provider:
+- Maintainer handle added to `collectors/README.md`:
+- [ ] Sanitized real request/response for every endpoint or mode used
+- [ ] Output of one live collector pass
+- [ ] Output of `openspec validate <change-id> --strict`
+- [ ] No pricing, quotas, sign-up links or tracking parameters
 
 ## Checklist
 - [ ] My code follows the style guidelines of this project

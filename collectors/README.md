@@ -163,6 +163,25 @@ network, no key, same code path, same schema.
 `fixtures/serp_goanyapi_response.json` is a synthetic example of GoAnyAPI's
 documented `GET /api/v1/serp` response shape.
 
+## Adding a provider
+
+A new engine or backend that calls an external commercial service must meet the
+[third-party provider rules](https://github.com/mverab/eGEOagents/blob/main/CONTRIBUTING.md#third-party-provider-integrations)
+before it is reviewed: it has to bring a capability the project lacks or answer
+a real user request, name a maintainer below, and come with evidence of a live
+call produced by the contributor.
+
+### Provider maintainers
+
+| Engine / backend | Maintainer | Added in |
+|---|---|---|
+| `brave`, `serpbase` | project maintainers | — |
+| `serply` | contributed by `googio`; no maintainer named | #63, before these rules |
+| `goanyapi` (SERP and `ai_overview`) | contributed by `shineforever`; no maintainer named | #79, #94, before these rules |
+
+When an integration breaks, the maintainers open an issue and mention the
+maintainer listed here. With no fix in 30 days, the integration is removed.
+
 ## Adding a collector
 
 1. Copy the shape of `page.py` (argparse, `main(argv)`, `--fixture`, stdlib only).
