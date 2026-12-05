@@ -24,8 +24,10 @@ and ``egeo optimize`` behave exactly as before loop mode existed.
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import re
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -163,6 +165,32 @@ def exists(home: Optional[Path] = None) -> bool:
 def prompts_dir(home: Optional[Path] = None) -> Path:
     """Path of the workspace prompt overrides (may not exist)."""
     return (home or resolve_home()) / "prompts"
+
+
+def stream_slug(value: str, max_length: int = 60) -> str:
+    """Kebab-case, filesystem-safe stream name for a query or URL.
+
+    The single definition shared by the collectors (writing) and ``egeo loop decide``
+    (reading). ASCII and accented Latin text keeps the slug it always had, so existing
+    streams are unaffected. When the value has letters or digits that do not reduce to
+    ASCII (Chinese, Japanese, Cyrillic, Arabic, ...), those characters cannot appear in
+    the slug, so a short hash of the whole value is appended. Without it, every such query
+    was written to the same ``untitled.jsonl`` (or collided with an ASCII query, as
+    ``GEO 优化`` with ``GEO``), and one stream mixed several queries.
+    """
+    text = value.strip().lower()
+    slug = re.sub(r"^https?://", "", text)
+    slug = re.sub(r"[^a-z0-9]+", "-", slug).strip("-")
+    slug = slug[:max_length].rstrip("-") or "untitled"
+    lost = any(
+        ch.isalnum() and not unicodedata.normalize("NFKD", ch).encode("ascii", "ignore")
+        for ch in text
+    )
+    if not lost:
+        return slug
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
+    stem = "q" if slug == "untitled" else slug[: max_length - len(digest) - 1].rstrip("-") or "q"
+    return f"{stem}-{digest}"
 
 
 def data_dir(collector: str, home: Optional[Path] = None) -> Path:

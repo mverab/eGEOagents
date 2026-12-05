@@ -31,10 +31,8 @@ class CollectorError(RuntimeError):
 
 
 def slugify(value: str, max_length: int = 60) -> str:
-    """Kebab-case, filesystem-safe stream name for a query or URL."""
-    value = re.sub(r"^https?://", "", value.strip().lower())
-    value = re.sub(r"[^a-z0-9]+", "-", value).strip("-")
-    return (value[:max_length].rstrip("-") or "untitled")
+    """Kebab-case, filesystem-safe stream name for a query or URL (see ``workspace.stream_slug``)."""
+    return workspace.stream_slug(value, max_length)
 
 
 def stream_path(collector: str, stream: str, home: Optional[Path] = None) -> Path:

@@ -172,9 +172,8 @@ def _due_window(state: Dict[str, Any], now: datetime) -> Optional[int]:
 
 
 def _stream_slug(value: str, max_length: int = 60) -> str:
-    value = re.sub(r"^https?://", "", value.strip().lower())
-    value = re.sub(r"[^a-z0-9]+", "-", value).strip("-")
-    return (value[:max_length].rstrip("-") or "untitled")
+    # Must match what the collectors write; both use the one shared definition.
+    return workspace.stream_slug(value, max_length)
 
 
 def _query_stream(home: Path, text: str) -> Path:
