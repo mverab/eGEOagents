@@ -8,6 +8,10 @@ A rewrite may change wording, order and emphasis. It may NOT change facts. The r
 - ``link_added:<url>``       : a URL in the rewrite is not in the original.
 - ``number_removed:<n>``     : a normalized number in the original is missing from the rewrite.
 - ``number_added:<n>``       : a normalized number in the rewrite is not in the original.
+- ``claim_added:<term>``     : a promotional or absolute claim term (``CLAIM_TERMS``) appears in the
+                               rewrite and nowhere in the original. "Best for ..." (intent fit) is
+                               not a claim. Terms only, never meaning: a new feature such as
+                               "real-time" is not caught.
 - ``table_rows_decreased``   : fewer table rows (lines whose stripped form starts with ``|``).
 - ``code_block_changed``     : the tuple of fenced code blocks (exact text, in order) differs.
 - ``too_short`` / ``too_long``: rewrite/original word ratio < min_ratio or > max_ratio. Only
@@ -43,7 +47,7 @@ Extraction details (tests depend on them):
 - Word count: ``len(re.findall(r"\\w+", text))``.
 
 Violations are reported in this order: heading, links removed, links added, numbers removed,
-numbers added, table rows, code blocks, length. Within a group, sort values alphabetically.
+numbers added, claims added, table rows, code blocks, length. Within a group, sort values alphabetically.
 """
 from __future__ import annotations
 
@@ -60,6 +64,7 @@ class Invariants:
     heading_line: str
     links: FrozenSet[str]
     numbers: FrozenSet[str]
+    claims: FrozenSet[str]
     table_rows: int
     code_blocks: Tuple[str, ...]
     word_count: int
@@ -84,6 +89,40 @@ _NUM = _re.compile(r"(?<![\w.,])([-\u2212+]?)[$€£]?(\d+(?:[.,]\d+)*)(%?)")
 # 0,125 and 0.125 are decimals.
 _THOUSANDS = _re.compile(r"[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}|[1-9]\d{0,2}(?:\.\d{3}){2,}")
 _WORD = _re.compile(r"\w+")
+
+# Promotional or absolute claim terms (English and Spanish). Matched case-insensitively on whole
+# words, in prose only (URLs and code blocks removed). A term is a violation only when the
+# original has no match for it at all, so a page that already says "best" may keep saying it.
+# Bare "leading" and "only" are left out on purpose ("leading to", "the only requirement").
+_B = r"(?<![\w-])"
+_E = r"(?![\w-])"
+CLAIM_TERMS = (
+    ("best", _B + r"best" + _E + r"(?!\s+for\b)"),
+    ("#1", r"(?<![\w#])#\s?1(?!\d)"),
+    ("number one", _B + r"(?:number|no\.)\s?(?:one|1)" + _E),
+    ("leading", _B + r"(?:the|a|industry|market)[\s-]leading" + _E),
+    ("top-rated", _B + r"top[\s-](?:rated|notch)" + _E),
+    ("world-class", _B + r"world[\s-]class" + _E),
+    ("ultimate", _B + r"ultimate" + _E),
+    ("premier", _B + r"premier" + _E),
+    ("unmatched", _B + r"(?:unmatched|unrivall?ed|unparall?eled|unbeatable|unbeaten)" + _E),
+    ("guaranteed", _B + r"guarantee[sd]?" + _E),
+    ("revolutionary", _B + r"(?:revolutionary|groundbreaking|game[\s-]changing)" + _E),
+    ("cutting-edge", _B + r"(?:cutting[\s-]edge|state[\s-]of[\s-]the[\s-]art)" + _E),
+    ("comprehensive", _B + r"comprehensive" + _E),
+    ("award-winning", _B + r"award[\s-]winning" + _E),
+    ("perfect", _B + r"perfect(?:ly)?" + _E),
+    ("most", _B + r"most\s+(?:trusted|popular|advanced|powerful|reliable)" + _E),
+    ("fastest", _B + r"(?:fastest|cheapest|easiest|smartest)" + _E),
+    ("mejor", _B + r"(?:el|la|los|las)\s+mejor(?:es)?" + _E),
+    ("líder", _B + r"l[ií]der(?:es)?" + _E),
+    ("número uno", _B + r"n[uú]mero\s+uno" + _E),
+    ("garantizado", _B + r"garantizad[oa]s?" + _E),
+    ("revolucionario", _B + r"revolucionari[oa]s?" + _E),
+    ("inigualable", _B + r"(?:inigualables?|insuperables?|incomparables?)" + _E),
+    ("de vanguardia", _B + r"de\s+vanguardia" + _E),
+)
+_CLAIM_RES = tuple((label, _re.compile(rx, _re.IGNORECASE)) for label, rx in CLAIM_TERMS)
 
 
 def _code_blocks(text):
@@ -143,8 +182,9 @@ def extract_invariants(text: str) -> Invariants:
     for u in sorted(links, key=len, reverse=True):
         prose = prose.replace(u, " ")
     numbers = frozenset(canonical_number(sign, body, pct) for sign, body, pct in _NUM.findall(prose))
+    claims = frozenset(label for label, rx in _CLAIM_RES if rx.search(prose))
     rows = sum(1 for ln in text.split("\n") if ln.strip().startswith("|"))
-    return Invariants(heading, links, numbers, rows, blocks, len(_WORD.findall(text)))
+    return Invariants(heading, links, numbers, claims, rows, blocks, len(_WORD.findall(text)))
 
 
 def check_fidelity(original: str, rewritten: str, *, min_ratio: float = MIN_RATIO, max_ratio: float = MAX_RATIO) -> FidelityResult:
@@ -156,6 +196,7 @@ def check_fidelity(original: str, rewritten: str, *, min_ratio: float = MIN_RATI
     v += [f"link_added:{u}" for u in sorted(b.links - a.links)]
     v += [f"number_removed:{n}" for n in sorted(a.numbers - b.numbers)]
     v += [f"number_added:{n}" for n in sorted(b.numbers - a.numbers)]
+    v += [f"claim_added:{c}" for c in sorted(b.claims - a.claims)]
     if b.table_rows < a.table_rows:
         v.append("table_rows_decreased")
     if a.code_blocks != b.code_blocks:

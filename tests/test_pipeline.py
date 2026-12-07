@@ -378,6 +378,7 @@ def test_rewriter_loads_prompt_pair_and_repair_suffix():
     )
     assert "product description" in captured["system"]
     assert "link_removed:https://x.y" in captured["user"]
+    assert "`claim_added:X`" in captured["user"]
     assert "old {{description}}" in captured["user"]  # suffix is not re-rendered as a template
     with pytest.raises(ValueError):
         Rewriter(client=_Client(), model="m", prompts_dir=prompts, content_type="poem")
@@ -452,3 +453,11 @@ def test_opening_paragraph_reaches_rewriter_and_output(tmp_path, monkeypatch):
     runtime, result = _run(tmp_path / "b", monkeypatch, ["## Step\n\nDo it.", "## Step\n\nDo it."], content=page)
     assert result.fidelity["status"] == "rejected"
     assert "number_removed:2026" in result.fidelity["violations"]
+
+
+def test_product_prompt_forbids_invented_claims():
+    """The 2026-11-26 live run added "real-time", "comprehensive" and a "Why Choose Us?" section."""
+    text = (Path(__file__).resolve().parents[1] / "prompts" / "rewriter_user.txt").read_text(encoding="utf-8")
+    assert "Best for ..." in text
+    assert "real-time" in text and "comprehensive" in text and "Why choose us" in text
+    assert "Add differentiation vs typical alternatives" not in text

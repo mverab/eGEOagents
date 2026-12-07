@@ -169,3 +169,60 @@ def test_version_strings_keep_their_shape():
 )
 def test_canonical_number(sign, body, pct, expected):
     assert canonical_number(sign, body, pct) == expected
+
+
+# --------------------------------------------------------------------------- #
+# Added promotional or absolute claims (openspec update-fidelity-added-claims)
+# --------------------------------------------------------------------------- #
+from egeo.fidelity import CLAIM_TERMS  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "original,rewrite,violations",
+    [
+        # the example from #62
+        ("## Clínica\nOfrecemos ortodoncia en Madrid.",
+         "## Clínica\nSomos la mejor clínica de ortodoncia de Madrid.", ("claim_added:mejor",)),
+        # what the product prompt added in the 2026-11-26 live run
+        ("We help businesses understand their data.",
+         "A comprehensive platform to understand your data.", ("claim_added:comprehensive",)),
+        ("Analytics for teams.", "The industry-leading analytics for teams.", ("claim_added:leading",)),
+        ("Analytics for teams.", "Rated #1 analytics with guaranteed results.",
+         ("number_added:1", "claim_added:#1", "claim_added:guaranteed")),
+        ("Analytics for teams.", "State-of-the-art, world-class analytics for teams.",
+         ("claim_added:cutting-edge", "claim_added:world-class")),
+        ("Herramienta para pymes.", "Herramienta líder, con resultados garantizados y de vanguardia.",
+         ("claim_added:de vanguardia", "claim_added:garantizado", "claim_added:líder")),
+    ],
+)
+def test_added_claims_are_violations(original, rewrite, violations):
+    result = check_fidelity(original, rewrite)
+    assert not result.passed
+    assert result.violations == violations
+
+
+@pytest.mark.parametrize(
+    "original,rewrite",
+    [
+        ("Analytics for small teams.", "Best for small teams: analytics you can read."),  # intent line
+        ("This is the best tool.", "The best tool, and the best value."),  # already claimed
+        ("Steps leading to the result.", "The steps leading to the result."),  # not "a leading"
+        ("The only requirement is Python.", "Python is the only requirement."),
+        ("Bestow access to the best-effort queue.", "Bestow access to the best-effort queue."),
+        ("Run `pip install best` first.\n\n```bash\npip install best\n```",
+         "First run `pip install best`.\n\n```bash\npip install best\n```"),
+    ],
+)
+def test_no_new_claim_passes(original, rewrite):
+    assert check_fidelity(original, rewrite).passed
+
+
+def test_claim_in_code_block_or_url_is_ignored():
+    original = "See https://example.com/best-tools for details.\n\n```text\nthe ultimate config\n```"
+    rewrite = "Details: https://example.com/best-tools.\n\n```text\nthe ultimate config\n```"
+    assert check_fidelity(original, rewrite).passed
+
+
+def test_claim_labels_are_unique():
+    labels = [label for label, _ in CLAIM_TERMS]
+    assert len(labels) == len(set(labels))
