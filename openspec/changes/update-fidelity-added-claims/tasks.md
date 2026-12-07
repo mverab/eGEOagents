@@ -10,4 +10,4 @@
 ## 3. Docs and verification
 - [x] 3.1 `site/src/content/docs/docs/cli.md`, `CHANGELOG.md`.
 - [x] 3.2 Full suite, mock `egeo optimize` and `egeo evaluate`, `openspec validate update-fidelity-added-claims --strict`.
-- [ ] 3.3 Live run of `examples/sample-input.md` with `gpt-4o` to check the product prompt (blocked: expired API key).
+- [x] 3.3 Live run of `examples/sample-input.md` with `gpt-4o` (2026-12-07, three runs): no invented claims, gate passed first time; found and fixed double-escaped newlines.

@@ -461,3 +461,23 @@ def test_product_prompt_forbids_invented_claims():
     assert "Best for ..." in text
     assert "real-time" in text and "comprehensive" in text and "Why choose us" in text
     assert "Add differentiation vs typical alternatives" not in text
+
+
+def test_rewriter_unescapes_double_escaped_newlines():
+    """gpt-4o returned literal "\\n" sequences on 2026-12-07; the page landed on one line."""
+    class _Client:
+        def __init__(self, reply):
+            self.reply = reply
+
+        def chat_json(self, *, model, system, user, temperature):
+            return {"rewritten_description": self.reply}
+
+    prompts = Path(__file__).resolve().parents[1] / "prompts"
+    escaped = "Best for teams.\\n\\n## Features\\n\\n- Dashboard\\n- Reports"
+    out = Rewriter(client=_Client(escaped), model="m", prompts_dir=prompts).rewrite("T", "Body")
+    assert out.rewritten_description == "Best for teams.\n\n## Features\n\n- Dashboard\n- Reports"
+
+    # real newlines present: a literal "\n" in code is content and stays
+    kept = "Intro.\n\nUse `\\n` to break lines."
+    out = Rewriter(client=_Client(kept), model="m", prompts_dir=prompts).rewrite("T", "Body")
+    assert out.rewritten_description == kept

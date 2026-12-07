@@ -28,5 +28,5 @@ Two causes:
 - Affected code: `egeo/fidelity.py`, `egeo/agents.py` (repair text), `prompts/rewriter_user.txt` and its packaged copy, tests, docs.
 - **Behaviour change:** more rewrites can be repaired or rejected. For example, a rewrite that newly writes "best practice" is flagged. The cost is one extra rewriter call, then `rejected/` (optimize) or `withheld_fidelity` (URL audit).
 - **Evaluation:** `egeo evaluate` and `egeo optimize-prompts` use the product prompt, so real-model results change. The mock evaluation is unchanged (`avg_rank_improvement 2.0`, `win_rate 1.0`, by construction).
-- Not measured: the new prompt has not been run against a live model. The saved OpenAI key had expired when this change was written.
+- Live check, 2026-12-07, `gpt-4o`, three runs of `examples/sample-input.md`: none added "real-time", "comprehensive" or a "Why Choose Us?" section, and all passed the gate first time. Softer embellishments without a listed term remain ("seamlessly", "with ease", "detailed"). The runs also showed the model double-escaping newlines; `geo_eval._rewrite_description` now undoes that. One page, one model: not an effectiveness measurement.
 - Not claimed: the rule matches terms, not meaning. An invented feature ("real-time") or benefit with no listed term still passes, and only the prompt guards against it.
