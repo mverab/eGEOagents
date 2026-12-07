@@ -105,6 +105,13 @@ from egeo.fidelity import canonical_number  # noqa: E402
         ("Total 1.234,50 € hoy.", "Total 123450 € hoy.", ("number_removed:1234.5", "number_added:123450")),
         # percent is part of the claim
         ("Up 40% this year.", "Up 40 this year.", ("number_removed:40%", "number_added:40")),
+        # a single dot group is a decimal: an English 1.185 rewritten as 1185 is corrupted
+        ("It costs 1.185 euros.", "It costs 1185 euros.", ("number_removed:1.185", "number_added:1185")),
+        # cases from #104
+        ("87 de 10", "8,7 de 10", ("number_removed:87", "number_added:8.7")),
+        ("un 12,50%", "un 1250%", ("number_removed:12.5%", "number_added:1250%")),
+        ("0,125 €", "125 €", ("number_removed:0.125", "number_added:125")),
+        ("1234,567 km", "1234567 km", ("number_removed:1234.567", "number_added:1234567")),
     ],
 )
 def test_changed_values_are_caught(original, rewrite, violations):
@@ -116,7 +123,6 @@ def test_changed_values_are_caught(original, rewrite, violations):
 @pytest.mark.parametrize(
     "original,rewrite",
     [
-        ("It costs 1.185 euros.", "It costs 1185 euros."),  # was a false positive
         ("It costs $1,185.", "It costs 1185 dollars."),
         ("Total 1.234,50 € hoy.", "Total 1,234.50 € hoy."),
         ("Rated 8,7 of 10.", "Rated 8.7 of 10."),
@@ -126,6 +132,12 @@ def test_changed_values_are_caught(original, rewrite, violations):
         ("Read pages 8-10, updated 12-03-2026.", "Read pages 8-10, updated 12-03-2026."),
         ("Read pages 8-10.", "Read pages 8 to 10."),
         ("Released 2026-08-11.", "Released 2026-8-11."),
+        ("Population 10.000.000 people.", "Population 10000000 people."),
+        # cases from #104
+        ("1,000 users", "1000 users"),
+        ("$1,234,567.89 raised", "$1234567.89 raised"),
+        ("₹1,00,000 raised", "₹100000 raised"),
+        ("In 2026, it had 10,000, up 5%", "It had 10000 in 2026, up 5%"),
     ],
 )
 def test_same_values_pass(original, rewrite):
@@ -140,7 +152,9 @@ def test_version_strings_keep_their_shape():
 @pytest.mark.parametrize(
     "sign,body,pct,expected",
     [
-        ("", "1.185", "", "1185"),
+        ("", "1.185", "", "1.185"),
+        ("", "1,00,000", "", "100000"),
+        ("", "0,125", "", "0.125"),
         ("", "1,185", "", "1185"),
         ("", "10.000.000", "", "10000000"),
         ("", "1,234.50", "", "1234.5"),

@@ -24,14 +24,19 @@ Extraction details (tests depend on them):
     ``-8.7%`` is negative while ``8-10`` and ``2026-08-11`` stay positive parts;
   - both ``.`` and ``,`` present: the last one is the decimal separator
     (``1.234,50`` and ``1,234.50`` -> ``1234.5``);
-  - one kind of separator, every group after it exactly 3 digits: thousands
-    (``1.185``, ``1,185`` and ``$1,185`` -> ``1185``);
-  - one separator followed by another number of digits: decimal (``8,7`` and ``8.7`` -> ``8.7``);
+  - thousands grouping that cannot be a decimal: commas (``1,185``, ``$1,234,567``, Indian
+    ``1,00,000``) or two or more dot groups (``10.000.000``);
+  - a single separator otherwise is decimal (``8,7`` and ``8.7`` -> ``8.7``; ``0,125`` ->
+    ``0.125``). A single dot group (``1.185``) is ambiguous and is read as a decimal, so
+    ``1.185`` -> ``1185`` is a violation: it catches a corrupted English decimal, at the cost
+    of flagging the same value written the Spanish way. The gate prefers a false alarm to a
+    silent miss (point raised in #104);
   - a plain integer is compared by value (``03`` -> ``3``);
   - anything else (``1,2,3``, version ``2.4.0``) keeps its digits and separators as written;
   - ``$``, ``€``, ``£`` are dropped and ``%`` is kept (``40`` and ``40%`` differ).
   Known limit: a comma followed by exactly three digits is read as thousands, so a Spanish
-  ``1,185`` (one point one eight five) equals ``1185``.
+  ``1,185`` (one point one eight five) equals ``1185``. Reading it as a decimal would flag every
+  English ``1,185`` -> ``1185``.
 - Fenced code blocks: from an opening fence line (``` or ~~~) through its closing fence line, lines
   joined with ``\n`` and no trailing newline (e.g. ``"```bash\npip install x\n```"``).
 - Heading line: the first line of the text if it matches ``^#{1,6}[ \t]``, else ``""``.
@@ -73,7 +78,11 @@ _MD_LINK = _re.compile(r"!?\[[^\]]*\]\(([^\s)]+)")
 _AUTOLINK = _re.compile(r"<(https?://[^>\s]+)>")
 _BARE = _re.compile(r"https?://[^\s)>\]\"']+")
 _NUM = _re.compile(r"(?<![\w.,])([-\u2212+]?)[$€£]?(\d+(?:[.,]\d+)*)(%?)")
-_THOUSANDS = _re.compile(r"\d{1,3}(?:([.,])\d{3})+")
+# Thousands grouping that cannot be a decimal: commas (1,185 / 1,234,567 / Indian 1,00,000),
+# or two or more dot groups (10.000.000). A single dot group (1.185) is ambiguous and stays a
+# decimal, so a corrupted English decimal (1.185 -> 1185) is caught. Leading digit 1-9, so
+# 0,125 and 0.125 are decimals.
+_THOUSANDS = _re.compile(r"[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}|[1-9]\d{0,2}(?:\.\d{3}){2,}")
 _WORD = _re.compile(r"\w+")
 
 
