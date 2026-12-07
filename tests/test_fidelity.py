@@ -1,6 +1,8 @@
 """Contract tests for egeo.fidelity. Do not weaken; report if wrong."""
 from __future__ import annotations
 
+import pytest
+
 from egeo.fidelity import check_fidelity, extract_invariants
 
 ORIGINAL = """## The landscape
@@ -81,3 +83,25 @@ def test_ratio_not_checked_for_tiny_sections() -> None:
 
 def test_no_heading_in_original_skips_heading_rule() -> None:
     assert check_fidelity("plain intro text\n", "plain intro text, reworded\n").passed
+
+
+@pytest.mark.parametrize("original, rewritten, violations", [
+    ("8,7 de 10", "87 de 10", ("number_removed:8.7", "number_added:87")),
+    ("87 de 10", "8,7 de 10", ("number_removed:87", "number_added:8.7")),
+    ("un 12,50%", "un 1250%", ("number_removed:12.50%", "number_added:1250%")),
+    ("0,125 €", "125 €", ("number_removed:0.125", "number_added:125")),
+    ("1234,567 km", "1234567 km", ("number_removed:1234.567", "number_added:1234567")),
+])
+def test_decimal_comma_corruption_is_a_violation(original: str, rewritten: str, violations: tuple) -> None:
+    assert check_fidelity(original, rewritten).violations == violations
+
+
+@pytest.mark.parametrize("original, rewritten", [
+    ("1,000 users", "1000 users"),
+    ("$1,234,567.89 raised", "$1234567.89 raised"),
+    ("₹1,00,000 raised", "₹100000 raised"),
+    ("In 2026, it had 10,000, up 5%", "It had 10000 in 2026, up 5%"),
+    ("8,7 de 10", "8.7 de 10"),
+])
+def test_number_formatting_is_not_a_violation(original: str, rewritten: str) -> None:
+    assert check_fidelity(original, rewritten).passed

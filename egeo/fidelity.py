@@ -18,8 +18,10 @@ Extraction details (tests depend on them):
   first whitespace or ``)``), autolinks ``<http...>``, and bare ``http://`` / ``https://`` URLs
   (stop at whitespace, ``)``, ``>``, ``]``, ``"`` or ``'``; strip trailing ``.,;:``).
 - Numbers: regex ``(?<![\\w.])[$€£]?\\d[\\d,]*(?:\\.\\d+)?%?`` applied to the text AFTER removing all
-  URLs and all fenced code blocks. Normalize by removing ``$``, ``€``, ``£`` and ``,``
-  (``"$1,185"`` -> ``"1185"``, ``"40%"`` stays ``"40%"``).
+  URLs and all fenced code blocks. Normalize by removing ``$``, ``€``, ``£`` and the commas that
+  group thousands (``"$1,185"`` -> ``"1185"``, ``"40%"`` stays ``"40%"``). Any other comma between
+  digits is a decimal comma and becomes ``.`` (``"8,7"`` -> ``"8.7"``). ``"1,185"`` is always read
+  as thousands, so a decimal comma followed by exactly three digits is not recognized.
 - Fenced code blocks: from an opening fence line (``` or ~~~) through its closing fence line, lines
   joined with ``\n`` and no trailing newline (e.g. ``"```bash\npip install x\n```"``).
 - Heading line: the first line of the text if it matches ``^#{1,6}[ \t]``, else ``""``.
@@ -60,6 +62,7 @@ _MD_LINK = _re.compile(r"!?\[[^\]]*\]\(([^\s)]+)")
 _AUTOLINK = _re.compile(r"<(https?://[^>\s]+)>")
 _BARE = _re.compile(r"https?://[^\s)>\]\"']+")
 _NUM = _re.compile(r"(?<![\w.])[$€£]?\d[\d,]*(?:\.\d+)?%?")
+_GROUPED = _re.compile(r"[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}(?!,?\d)")  # 1,185 / 1,234,567 / 1,00,000
 _WORD = _re.compile(r"\w+")
 
 
@@ -85,6 +88,13 @@ def _links(text):
     return frozenset(found)
 
 
+def _normalize_number(token):
+    n = token.lstrip("$€£")
+    if not _GROUPED.match(n):
+        n = _re.sub(r",(?=\d)", ".", n)  # decimal comma
+    return n.replace(",", "")
+
+
 def extract_invariants(text: str) -> Invariants:
     first = text.split("\n", 1)[0]
     heading = first.strip() if _re.match(r"^#{1,6}[ \t]", first) else ""
@@ -95,7 +105,7 @@ def extract_invariants(text: str) -> Invariants:
     links = _links(prose)
     for u in sorted(links, key=len, reverse=True):
         prose = prose.replace(u, " ")
-    numbers = frozenset(_re.sub(r"[$€£,]", "", n) for n in _NUM.findall(prose))
+    numbers = frozenset(_normalize_number(n) for n in _NUM.findall(prose))
     rows = sum(1 for ln in text.split("\n") if ln.strip().startswith("|"))
     return Invariants(heading, links, numbers, rows, blocks, len(_WORD.findall(text)))
 
