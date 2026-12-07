@@ -17,9 +17,21 @@ Extraction details (tests depend on them):
 - URLs: targets of Markdown links/images ``[text](URL)`` / ``![alt](URL)`` (URL = text up to the
   first whitespace or ``)``), autolinks ``<http...>``, and bare ``http://`` / ``https://`` URLs
   (stop at whitespace, ``)``, ``>``, ``]``, ``"`` or ``'``; strip trailing ``.,;:``).
-- Numbers: regex ``(?<![\\w.])[$€£]?\\d[\\d,]*(?:\\.\\d+)?%?`` applied to the text AFTER removing all
-  URLs and all fenced code blocks. Normalize by removing ``$``, ``€``, ``£`` and ``,``
-  (``"$1,185"`` -> ``"1185"``, ``"40%"`` stays ``"40%"``).
+- Numbers: tokens matched by ``_NUM`` in the text AFTER removing all URLs and all fenced code
+  blocks, then reduced to a canonical value by :func:`canonical_number` (issue #62, reported by
+  LuisMiSan). Comparison is by value, sign and ``%``, not by spelling:
+  - a sign (``-``, ``−``, ``+``) counts only when it is not preceded by a digit or letter, so
+    ``-8.7%`` is negative while ``8-10`` and ``2026-08-11`` stay positive parts;
+  - both ``.`` and ``,`` present: the last one is the decimal separator
+    (``1.234,50`` and ``1,234.50`` -> ``1234.5``);
+  - one kind of separator, every group after it exactly 3 digits: thousands
+    (``1.185``, ``1,185`` and ``$1,185`` -> ``1185``);
+  - one separator followed by another number of digits: decimal (``8,7`` and ``8.7`` -> ``8.7``);
+  - a plain integer is compared by value (``03`` -> ``3``);
+  - anything else (``1,2,3``, version ``2.4.0``) keeps its digits and separators as written;
+  - ``$``, ``€``, ``£`` are dropped and ``%`` is kept (``40`` and ``40%`` differ).
+  Known limit: a comma followed by exactly three digits is read as thousands, so a Spanish
+  ``1,185`` (one point one eight five) equals ``1185``.
 - Fenced code blocks: from an opening fence line (``` or ~~~) through its closing fence line, lines
   joined with ``\n`` and no trailing newline (e.g. ``"```bash\npip install x\n```"``).
 - Heading line: the first line of the text if it matches ``^#{1,6}[ \t]``, else ``""``.
@@ -55,11 +67,13 @@ class FidelityResult:
 
 
 import re as _re
+from decimal import Decimal, InvalidOperation
 
 _MD_LINK = _re.compile(r"!?\[[^\]]*\]\(([^\s)]+)")
 _AUTOLINK = _re.compile(r"<(https?://[^>\s]+)>")
 _BARE = _re.compile(r"https?://[^\s)>\]\"']+")
-_NUM = _re.compile(r"(?<![\w.])[$€£]?\d[\d,]*(?:\.\d+)?%?")
+_NUM = _re.compile(r"(?<![\w.,])([-\u2212+]?)[$€£]?(\d+(?:[.,]\d+)*)(%?)")
+_THOUSANDS = _re.compile(r"\d{1,3}(?:([.,])\d{3})+")
 _WORD = _re.compile(r"\w+")
 
 
@@ -85,6 +99,30 @@ def _links(text):
     return frozenset(found)
 
 
+def canonical_number(sign: str, body: str, percent: str = "") -> str:
+    """Canonical key for one number token; see the module docstring for the rules."""
+    if "." in body and "," in body:
+        dec = "." if body.rfind(".") > body.rfind(",") else ","
+        value = body.replace("," if dec == "." else ".", "").replace(dec, ".")
+    elif _THOUSANDS.fullmatch(body):
+        value = body.replace(".", "").replace(",", "")
+    elif body.count(".") + body.count(",") == 1:
+        value = body.replace(",", ".")
+    elif body.isdigit():
+        value = body  # "03" and "3" are the same value
+    else:
+        value = None
+    if value is not None:
+        try:
+            text = format(Decimal(value).normalize(), "f")
+        except InvalidOperation:
+            text = body
+    else:
+        text = body
+    negative = sign in ("-", "\u2212") and text.strip("0.") != ""
+    return ("-" if negative else "") + text + percent
+
+
 def extract_invariants(text: str) -> Invariants:
     first = text.split("\n", 1)[0]
     heading = first.strip() if _re.match(r"^#{1,6}[ \t]", first) else ""
@@ -95,7 +133,7 @@ def extract_invariants(text: str) -> Invariants:
     links = _links(prose)
     for u in sorted(links, key=len, reverse=True):
         prose = prose.replace(u, " ")
-    numbers = frozenset(_re.sub(r"[$€£,]", "", n) for n in _NUM.findall(prose))
+    numbers = frozenset(canonical_number(sign, body, pct) for sign, body, pct in _NUM.findall(prose))
     rows = sum(1 for ln in text.split("\n") if ln.strip().startswith("|"))
     return Invariants(heading, links, numbers, rows, blocks, len(_WORD.findall(text)))
 

@@ -81,3 +81,77 @@ def test_ratio_not_checked_for_tiny_sections() -> None:
 
 def test_no_heading_in_original_skips_heading_rule() -> None:
     assert check_fidelity("plain intro text\n", "plain intro text, reworded\n").passed
+
+
+# --------------------------------------------------------------------------- #
+# Numbers compared by value, sign and percent (issue #62, reported by LuisMiSan)
+# --------------------------------------------------------------------------- #
+import pytest  # noqa: E402
+
+from egeo.fidelity import canonical_number  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "original,rewrite,violations",
+    [
+        # decimal comma corrupted into a different value: was a silent pass
+        ("La valoración media es 8,7 sobre 10.", "La valoración media es 87 sobre 10.",
+         ("number_removed:8.7", "number_added:87")),
+        # sign dropped: same figure, opposite meaning; was a silent pass
+        ("Revenue dropped -8.7% versus last month.", "Revenue grew 8.7% versus last month.",
+         ("number_removed:-8.7%", "number_added:8.7%")),
+        ("Margin was −3 points.", "Margin was 3 points.", ("number_removed:-3", "number_added:3")),
+        # European grouped decimal parsed as one number, not two
+        ("Total 1.234,50 € hoy.", "Total 123450 € hoy.", ("number_removed:1234.5", "number_added:123450")),
+        # percent is part of the claim
+        ("Up 40% this year.", "Up 40 this year.", ("number_removed:40%", "number_added:40")),
+    ],
+)
+def test_changed_values_are_caught(original, rewrite, violations):
+    result = check_fidelity(original, rewrite)
+    assert not result.passed
+    assert result.violations == violations
+
+
+@pytest.mark.parametrize(
+    "original,rewrite",
+    [
+        ("It costs 1.185 euros.", "It costs 1185 euros."),  # was a false positive
+        ("It costs $1,185.", "It costs 1185 dollars."),
+        ("Total 1.234,50 € hoy.", "Total 1,234.50 € hoy."),
+        ("Rated 8,7 of 10.", "Rated 8.7 of 10."),
+        ("Rated 8.70 of 10.", "Rated 8.7 of 10."),
+        ("Grew +5% in May.", "Grew 5% in May."),
+        # hyphens inside ranges and dates are not minus signs
+        ("Read pages 8-10, updated 12-03-2026.", "Read pages 8-10, updated 12-03-2026."),
+        ("Read pages 8-10.", "Read pages 8 to 10."),
+        ("Released 2026-08-11.", "Released 2026-8-11."),
+    ],
+)
+def test_same_values_pass(original, rewrite):
+    assert check_fidelity(original, rewrite).passed
+
+
+def test_version_strings_keep_their_shape():
+    result = check_fidelity("Version 2.4.0 ships today.", "Version 2.4 ships today.")
+    assert result.violations == ("number_removed:2.4.0", "number_added:2.4")
+
+
+@pytest.mark.parametrize(
+    "sign,body,pct,expected",
+    [
+        ("", "1.185", "", "1185"),
+        ("", "1,185", "", "1185"),
+        ("", "10.000.000", "", "10000000"),
+        ("", "1,234.50", "", "1234.5"),
+        ("", "1.234,50", "", "1234.5"),
+        ("", "8,7", "", "8.7"),
+        ("", "3.5", "%", "3.5%"),
+        ("-", "8.7", "%", "-8.7%"),
+        ("-", "0", "", "0"),
+        ("+", "5", "", "5"),
+        ("", "1,2,3", "", "1,2,3"),
+    ],
+)
+def test_canonical_number(sign, body, pct, expected):
+    assert canonical_number(sign, body, pct) == expected
