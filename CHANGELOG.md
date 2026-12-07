@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Loop-mode AI Overview collector (`collectors/ai_overview.py`) that records Google's AI Overview answer and citation list via the configured provider (`GOANYAPI_API_KEY`), with offline fixtures and loop-run deltas/signals.
 - `egeo loop mark <ledger-id> applied|withdrawn [--at TS] [--note TEXT]`: the owner records that a ledger proposal was applied or withdrawn. Grading windows count from the applied time (openspec `update-loop-ledger-lifecycle`).
 - `egeo optimize --content-type auto|product|article` and new prompts `rewriter_article_system.txt` / `rewriter_article_user.txt` for guides, concept pages and docs: answer first, no "Best for" line, no superlatives, keep sources, dates and caveats. `auto` (default) picks `article` for a body of at least 150 words or 3 headings (openspec `update-optimize-page-fidelity`).
+- `egeo optimize --dry-run`: print the input, title, query, schema type, format, runtime and the files it would write, then exit. Writes nothing, calls no model and needs no API key. With `--json` it prints the plan as JSON (#66).
 - `egeo optimize --allow-lossy`: write a rewrite that fails the fidelity rules to `optimized/` anyway.
 
 ### Changed

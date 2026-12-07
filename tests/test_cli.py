@@ -74,3 +74,63 @@ def test_loop_mark_records_owner_application(tmp_path, monkeypatch, capsys):
     assert "no proposal with id" in capsys.readouterr().err
     assert main(["loop", "mark", proposal_id, "applied", "--at", "not-a-date"]) == 1
     assert len(decide.load_ledger(tmp_path)) == 2
+
+
+def _no_runtime(*args, **kwargs):
+    raise AssertionError("--dry-run must not create a runtime")
+
+
+def test_optimize_dry_run_prints_plan_and_writes_nothing(tmp_path, monkeypatch, capsys):
+    from egeo import runtimes
+    from egeo.cli import main
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.delenv("GEO_EVAL_MOCK", raising=False)
+    monkeypatch.setattr(runtimes, "get_runtime", _no_runtime)
+    page, out_dir = tmp_path / "page.md", tmp_path / "out"
+    page.write_text("# My Page\n\nBody text.\n", encoding="utf-8")
+
+    assert main(["optimize", str(page), "--out-dir", str(out_dir), "--format", "html", "--dry-run"]) == 0
+
+    assert not out_dir.exists()
+    out = capsys.readouterr().out
+    for expected in (
+        str(page),
+        "My Page",
+        "best My Page",
+        "Article",
+        "html",
+        "python",
+        str(out_dir / "optimized" / "my-page.html"),
+        str(out_dir / "schema" / "my-page.json"),
+        str(out_dir / "analysis.json"),
+        str(out_dir / "report.md"),
+    ):
+        assert expected in out
+
+
+def test_optimize_dry_run_json_lists_the_files_a_real_run_writes(tmp_path, monkeypatch, capsys):
+    import json
+
+    from egeo.cli import main
+
+    page, out_dir = tmp_path / "page.md", tmp_path / "out"
+    page.write_text("# My Page\n\nBody text.\n", encoding="utf-8")
+    argv = ["optimize", str(page), "--out-dir", str(out_dir), "--query", "my query", "--json"]
+
+    assert main([*argv, "--dry-run"]) == 0
+    plan = json.loads(capsys.readouterr().out)
+    assert not out_dir.exists()
+
+    monkeypatch.setenv("GEO_EVAL_MOCK", "1")
+    assert main([*argv, "--allow-lossy"]) == 0
+    real = json.loads(capsys.readouterr().out)
+    assert plan == {
+        "source": real["source"],
+        "title": real["title"],
+        "query": "my query",
+        "schema_type": "Article",
+        "format": "markdown",
+        "runtime": "python",
+        "files": real["written_files"],
+    }
