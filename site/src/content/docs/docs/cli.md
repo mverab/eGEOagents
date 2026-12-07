@@ -35,7 +35,7 @@ usage: egeo optimize [-h] [--out-dir OUT_DIR] [--query QUERY]
                      [--content-type {auto,product,article}] [--allow-lossy]
                      [--runtime RUNTIME] [--ranker-model RANKER_MODEL]
                      [--rewriter-model REWRITER_MODEL]
-                     [--temperature TEMPERATURE] [--json]
+                     [--temperature TEMPERATURE] [--dry-run] [--json]
                      input
 ```
 
@@ -51,6 +51,7 @@ usage: egeo optimize [-h] [--out-dir OUT_DIR] [--query QUERY]
 | `--runtime` | `python` | Runtime adapter to use. |
 | `--ranker-model` / `--rewriter-model` | — | Model overrides. |
 | `--temperature` | — | Sampling temperature. |
+| `--dry-run` | off | Print the title, query, settings and output files; write nothing and call no model. Needs no API key. |
 | `--json` | off | Print only the machine-readable JSON summary. |
 
 ```bash
