@@ -200,6 +200,35 @@ rewriter, temperature 0), with the fidelity gate, the article prompt and the fix
 - The simulated rank saturated at #1 again and gives no signal.
 - One run per page, one model. Nothing here measures whether an AI engine cites the result.
 
+## Product prompt re-run — 2026-12-07
+
+`examples/sample-input.md`, `gpt-4o`, three runs, with the tightened product prompt and the
+`claim_added` rule. Output of the last run, verbatim:
+
+```markdown
+Best for businesses seeking data insights.
+
+## Core Features
+
+- **Dashboard**: Visualize your data effectively.
+- **Reports**: Generate detailed reports with ease.
+- **Integrations**: Seamlessly connect with your existing tools.
+
+## Pricing
+
+- **Starting at**: $99/month.
+
+For further details, please contact us.
+```
+
+- None of the three runs added "real-time", "comprehensive", "just" or a "Why Choose Us?"
+  section, and all passed the fidelity gate on the first attempt.
+- Softer embellishments remain ("effectively", "with ease", "seamlessly", "detailed"). They
+  carry no listed claim term, so the gate does not see them. Read the rewrite against the
+  original.
+- The first two runs came back with escaped newlines (the whole page on one line with literal
+  `\n`). Fixed in the rewriter wrapper; the third run above is after the fix.
+
 ## Reproduce
 
 ```bash

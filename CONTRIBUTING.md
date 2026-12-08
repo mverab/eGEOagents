@@ -8,6 +8,9 @@ Thank you for your interest in contributing to E-GEO! This document provides gui
 - [Getting Started](#getting-started)
 - [Development Workflow](#development-workflow)
 - [Pull Request Process](#pull-request-process)
+- [Test Evidence](#test-evidence)
+- [Versioning and Releases](#versioning-and-releases)
+- [Third-Party Provider Integrations](#third-party-provider-integrations)
 - [Coding Standards](#coding-standards)
 - [Testing Guidelines](#testing-guidelines)
 - [Documentation](#documentation)
@@ -94,7 +97,7 @@ Use descriptive branch names:
 
 1. **Before opening a PR:**
    - Check existing PRs to avoid duplicates
-   - Ensure your code passes all tests
+   - Run the full test suite and keep the output (see [Test Evidence](#test-evidence))
    - Update documentation as needed
 
 2. **When opening a PR:**
@@ -107,6 +110,126 @@ Use descriptive branch names:
    - Respond to review feedback
    - Make requested changes
    - Keep the PR focused and small
+
+## Test Evidence
+
+Tests run on the contributor's side first. These rules are binding for every
+pull request, including ones that were open when the rules were adopted.
+
+1. **Run the full suite, not a subset.** From the repository root:
+   ```bash
+   python -m pytest tests/ -q
+   ```
+   Paste the final summary line (for example `354 passed, 1 skipped`) and the
+   commit it was run on into the PR description. Update it after every push.
+2. **New behaviour needs new tests.** A fix or feature without a test that
+   fails before the change and passes after it is not reviewed.
+3. **Evidence the maintainers cannot produce is yours to produce.** Anything
+   that needs an account, an API key, paid credits or a long run is executed by
+   the contributor, and the sanitized output goes in the PR (see the provider
+   rules below for what a live call must show).
+4. **CI on forks runs after the evidence is in.** Workflows on a fork PR need a
+   maintainer's approval. They are approved once points 1–3 are met, as a
+   confirmation of your results, not as a replacement for running them.
+
+A PR is merged only when the evidence is in the description, CI is green, and
+every review point is resolved.
+
+## Versioning and Releases
+
+Every merged change that alters the installed package ships to PyPI on its own, as a small
+release. Versions follow [Semantic Versioning](https://semver.org/):
+
+| Level | Example | Use it for |
+|---|---|---|
+| **Patch** (default) | 2.5.0 → 2.5.1 | Fixes, and small opt-in additions that leave existing behaviour as it was (a new flag, an optional engine, a new message) |
+| **Minor** | 2.5.x → 2.6.0 | A change to default behaviour or output, or a capability that changes how people use E-GEO |
+| **Major** | 2.x → 3.0.0 | Removing or breaking something existing users rely on (a command, a flag, a file format) |
+
+A minor version is meant to be a meaningful step. Everything smaller is a patch.
+
+**What a PR must do.** If it changes the package (`egeo/`, `collectors/`, `prompts/`,
+`geo_eval.py`, `llm_client.py`, `pyproject.toml`, packaged resources), add one line under
+`## [Unreleased]` in `CHANGELOG.md` saying what changes for users. That line becomes the
+release note. The `Changelog` check fails without it. A maintainer can add the `no-changelog`
+label when nothing user-visible changes (a refactor, a test-only helper).
+
+**What happens on merge.** `.github/workflows/publish-pypi.yml` runs on every push to `main`:
+
+1. If there are entries under `[Unreleased]` and the package changed since the last tag, it
+   bumps the version, moves the entries into the new section and commits
+   `chore(release): X.Y.Z`.
+2. It tags the version, creates the GitHub Release from that section, and publishes to PyPI.
+
+The step is a patch by default. Maintainers set it with a label on the PR before merging:
+- `release:minor` or `release:major` for a bigger step;
+- `release:skip` to hold the release, so the entries ship with the next merge.
+
+Contributors don't edit the version number; `scripts/release.py` does.
+
+## Third-Party Provider Integrations
+
+This section covers any PR that makes E-GEO call an external commercial service:
+a new SERP engine, a new collector backend, a new data source. It is binding for
+new PRs and for provider PRs that were open when it was adopted.
+
+Every provider is permanent maintenance for the project (a fetch/parse pair, a
+packaged copy, a fixture, tests, docs) and reads as an endorsement of a service
+the maintainers may never have used. A provider is therefore accepted only when
+it gives E-GEO's users something they do not already have.
+
+### 1. Admission: at least one must hold
+
+- **(a) New capability or signal.** The provider gives the project data or
+  behaviour that no existing engine or collector provides. Another route to
+  results an existing engine already returns (for example, one more API for
+  Google web results) does not qualify.
+- **(b) Real user demand.** An open issue asks for this provider, filed by
+  someone who does not work for or with it. The maintainers judge whether a
+  request is genuine.
+
+The PR description must state which criterion it claims and why. A PR that
+meets neither is closed without a technical review.
+
+### 2. Ownership: always required
+
+- **Disclose affiliation.** Say in the PR description if you work for or with
+  the provider.
+- **Name a maintainer.** The PR adds a row to the provider table in
+  [`collectors/README.md`](collectors/README.md#provider-maintainers) with the
+  GitHub handle of the person who will keep the integration working.
+- **Removal.** When a provider integration breaks or its API changes, the
+  maintainers open an issue and mention the named maintainer. With no fix in
+  30 days, the integration is removed.
+
+### 3. Technical requirements
+
+- An explicit, opt-in engine or backend with its own name, key variable and
+  fetch/parse functions. The default engine and existing engines stay untouched,
+  and the provider's name is recorded in each observation.
+- Error messages that name the provider and the variable to check.
+- A fixture **recorded from a real response** (sanitized), its packaged copy
+  under `egeo/resources/`, and a test that runs fixture mode with no key and no
+  network.
+- An `egeo loop doctor` check with a test.
+- An OpenSpec change adding the requirement to the affected spec, passing
+  `openspec validate <change-id> --strict`, and a `CHANGELOG.md` entry.
+- Documentation that says where the user's queries are sent, including any
+  intermediary, and how the provider identifies the client.
+- No pricing, quotas, free-tier offers, sign-up links or tracking parameters in
+  code, diagnostics or documentation. State the behaviour and link the
+  provider's documentation once.
+
+### 4. Evidence: produced by the contributor
+
+The maintainers hold no provider accounts and will not create them to review a
+PR. In addition to [Test Evidence](#test-evidence), the PR must include:
+
+- One sanitized real request and response per endpoint or mode the code uses
+  (key redacted). Code paths that could not be exercised live must be listed as
+  such.
+- The command and output of one live collector pass.
+- The output of `openspec validate <change-id> --strict`.
 
 ## Coding Standards
 
@@ -130,8 +253,8 @@ Use descriptive branch names:
 
 ### Running Tests
 ```bash
-# Run all tests
-pytest
+# Run all tests (this is the command whose output goes in the PR, see Test Evidence)
+python -m pytest tests/ -q
 
 # Run specific test file
 pytest tests/test_geo_analyzer.py

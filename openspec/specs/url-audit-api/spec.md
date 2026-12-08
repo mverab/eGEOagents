@@ -103,7 +103,6 @@ The report's `checks` SHALL list, in this order, `ai_crawler_access`, `llms_txt`
 - **WHEN** fetching `robots.txt` times out
 - **THEN** `ai_crawler_access` is `unverifiable` and has no `fix`
 
-
 ### Requirement: Training Crawlers Reported
 
 `ai_crawler_access` SHALL also evaluate the training crawlers `GPTBot`, `ClaudeBot` and `Google-Extended`. Blocking them SHALL NOT change the status. When any is blocked, the evidence SHALL name them and say this does not affect AI search citations.
@@ -453,3 +452,13 @@ The script SHALL send exactly one message through `AUDIT_ALERT_CMD` per state ch
 
 - **WHEN** the recorded state is down and the probe succeeds
 - **THEN** one recovery alert is sent and the state becomes up
+
+### Requirement: Audit Rewrites Must Not Add Promotional Claims
+
+The audit rewrite SHALL be withheld when `check_fidelity` reports `claim_added:<term>`, like any other fidelity violation.
+
+#### Scenario: Rewrite adds "industry-leading"
+
+- **WHEN** the rewritten section contains "industry-leading" and the original section does not
+- **THEN** `rewrite.status` is `withheld_fidelity`
+- **AND** `rewrite.violations` contains `claim_added:leading`

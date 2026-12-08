@@ -180,7 +180,19 @@ def _rewrite_description(
     rewritten = out.get("rewritten_description")
     if not isinstance(rewritten, str) or not rewritten.strip():
         raise LLMError("Rewriter output missing rewritten_description")
-    return rewritten
+    return _unescape_newlines(rewritten)
+
+
+def _unescape_newlines(text: str) -> str:
+    """Undo newlines the model escaped twice inside its JSON string.
+
+    Seen live with gpt-4o (2026-12-07): the JSON value held the two characters ``\\n`` instead of
+    a newline, so the whole page landed on one line with literal ``\\n``. Applied only when the
+    text has no real newline at all, so a page that discusses ``\\n`` in code keeps it.
+    """
+    if "\n" in text or "\\n" not in text:
+        return text
+    return text.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\\t", "\t")
 
 
 def _rank_position(ordered_ids: Sequence[str], target_id: str) -> int:

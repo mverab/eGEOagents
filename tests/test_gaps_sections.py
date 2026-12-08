@@ -437,3 +437,15 @@ def test_cli_page_mode_fails_closed_without_openai_key(project: Path, monkeypatc
     err = capsys.readouterr().err
     assert "OPENAI_API_KEY" in err and "GEO_EVAL_MOCK=1" in err and "TYPESAFE_API_KEY" not in err
     assert not (project / "out").exists()
+
+
+def test_added_claim_rejects_before_judge(project: Path) -> None:
+    """openspec update-fidelity-added-claims: an invented superlative is a rule violation."""
+    jev = ScriptedJev(LOSES)
+    claimed = GOOD_REWRITE.replace("Open source AEO tools compared:", "The best open source AEO tools compared:")
+    report = _run(project, jev, lambda *a: claimed)
+    page = report["pages"][0]
+    assert page["status"] == "rejected_fidelity_rules"
+    assert page["fidelity"]["rules"]["violations"] == ["claim_added:best"]
+    assert page["fidelity"]["judge"] is None and len(jev.requests) == 1
+    _no_output(project)

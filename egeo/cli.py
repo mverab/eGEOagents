@@ -97,6 +97,7 @@ def _add_optimize_parser(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--ranker-model", default=os.environ.get("RANKER_MODEL", "gpt-4o"))
     p.add_argument("--rewriter-model", default=os.environ.get("REWRITER_MODEL", "gpt-4o"))
     p.add_argument("--temperature", type=float, default=0.0)
+    p.add_argument("--dry-run", action="store_true", help="Print the plan; write nothing and call no model.")
     p.add_argument("--json", action="store_true", help="Print only the machine-readable JSON summary.")
 
 
@@ -147,6 +148,31 @@ def _cmd_optimize_prompts(args: argparse.Namespace) -> int:
     return 0
 
 
+def _optimize_plan(args: argparse.Namespace, content: str) -> dict:
+    """What ``egeo optimize`` would do, for ``--dry-run``."""
+    from .pipeline import _derive_title_and_body, _slugify
+
+    title = _derive_title_and_body(content)[0]
+    slug = _slugify(title)
+    out_dir = Path(args.out_dir)
+    ext = "html" if args.format == "html" else "md"
+    files = [
+        out_dir / "report.md",
+        out_dir / "optimized" / f"{slug}.{ext}",
+        out_dir / "schema" / f"{slug}.json",
+        out_dir / "analysis.json",
+    ]
+    return {
+        "source": str(Path(args.input)),
+        "title": title,
+        "query": args.query or f"best {title}",
+        "schema_type": args.schema_type,
+        "format": args.format,
+        "runtime": args.runtime,
+        "files": [str(path) for path in files],
+    }
+
+
 def _cmd_optimize(args: argparse.Namespace) -> int:
     from .pipeline import optimize_content
     from .runtimes import get_runtime
@@ -157,6 +183,22 @@ def _cmd_optimize(args: argparse.Namespace) -> int:
         return 1
 
     content = input_path.read_text(encoding="utf-8")
+    if args.dry_run:
+        plan = _optimize_plan(args, content)
+        if args.json:
+            print(json.dumps(plan, indent=2, ensure_ascii=False))
+            return 0
+        print(f"Dry run: {plan['source']}")
+        print(f"  Title:       {plan['title']}")
+        print(f"  Query:       {plan['query']}")
+        print(f"  Schema type: {plan['schema_type']}")
+        print(f"  Format:      {plan['format']}")
+        print(f"  Runtime:     {plan['runtime']}")
+        print("  Would write:")
+        for path in plan["files"]:
+            print(f"   - {path}")
+        return 0
+
     runtime = get_runtime(
         args.runtime,
         ranker_model=args.ranker_model,

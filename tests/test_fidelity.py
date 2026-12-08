@@ -81,3 +81,148 @@ def test_ratio_not_checked_for_tiny_sections() -> None:
 
 def test_no_heading_in_original_skips_heading_rule() -> None:
     assert check_fidelity("plain intro text\n", "plain intro text, reworded\n").passed
+
+
+# --------------------------------------------------------------------------- #
+# Numbers compared by value, sign and percent (issue #62, reported by LuisMiSan)
+# --------------------------------------------------------------------------- #
+import pytest  # noqa: E402
+
+from egeo.fidelity import canonical_number  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "original,rewrite,violations",
+    [
+        # decimal comma corrupted into a different value: was a silent pass
+        ("La valoración media es 8,7 sobre 10.", "La valoración media es 87 sobre 10.",
+         ("number_removed:8.7", "number_added:87")),
+        # sign dropped: same figure, opposite meaning; was a silent pass
+        ("Revenue dropped -8.7% versus last month.", "Revenue grew 8.7% versus last month.",
+         ("number_removed:-8.7%", "number_added:8.7%")),
+        ("Margin was −3 points.", "Margin was 3 points.", ("number_removed:-3", "number_added:3")),
+        # European grouped decimal parsed as one number, not two
+        ("Total 1.234,50 € hoy.", "Total 123450 € hoy.", ("number_removed:1234.5", "number_added:123450")),
+        # percent is part of the claim
+        ("Up 40% this year.", "Up 40 this year.", ("number_removed:40%", "number_added:40")),
+        # a single dot group is a decimal: an English 1.185 rewritten as 1185 is corrupted
+        ("It costs 1.185 euros.", "It costs 1185 euros.", ("number_removed:1.185", "number_added:1185")),
+        # cases from #104
+        ("87 de 10", "8,7 de 10", ("number_removed:87", "number_added:8.7")),
+        ("un 12,50%", "un 1250%", ("number_removed:12.5%", "number_added:1250%")),
+        ("0,125 €", "125 €", ("number_removed:0.125", "number_added:125")),
+        ("1234,567 km", "1234567 km", ("number_removed:1234.567", "number_added:1234567")),
+    ],
+)
+def test_changed_values_are_caught(original, rewrite, violations):
+    result = check_fidelity(original, rewrite)
+    assert not result.passed
+    assert result.violations == violations
+
+
+@pytest.mark.parametrize(
+    "original,rewrite",
+    [
+        ("It costs $1,185.", "It costs 1185 dollars."),
+        ("Total 1.234,50 € hoy.", "Total 1,234.50 € hoy."),
+        ("Rated 8,7 of 10.", "Rated 8.7 of 10."),
+        ("Rated 8.70 of 10.", "Rated 8.7 of 10."),
+        ("Grew +5% in May.", "Grew 5% in May."),
+        # hyphens inside ranges and dates are not minus signs
+        ("Read pages 8-10, updated 12-03-2026.", "Read pages 8-10, updated 12-03-2026."),
+        ("Read pages 8-10.", "Read pages 8 to 10."),
+        ("Released 2026-08-11.", "Released 2026-8-11."),
+        ("Population 10.000.000 people.", "Population 10000000 people."),
+        # cases from #104
+        ("1,000 users", "1000 users"),
+        ("$1,234,567.89 raised", "$1234567.89 raised"),
+        ("₹1,00,000 raised", "₹100000 raised"),
+        ("In 2026, it had 10,000, up 5%", "It had 10000 in 2026, up 5%"),
+    ],
+)
+def test_same_values_pass(original, rewrite):
+    assert check_fidelity(original, rewrite).passed
+
+
+def test_version_strings_keep_their_shape():
+    result = check_fidelity("Version 2.4.0 ships today.", "Version 2.4 ships today.")
+    assert result.violations == ("number_removed:2.4.0", "number_added:2.4")
+
+
+@pytest.mark.parametrize(
+    "sign,body,pct,expected",
+    [
+        ("", "1.185", "", "1.185"),
+        ("", "1,00,000", "", "100000"),
+        ("", "0,125", "", "0.125"),
+        ("", "1,185", "", "1185"),
+        ("", "10.000.000", "", "10000000"),
+        ("", "1,234.50", "", "1234.5"),
+        ("", "1.234,50", "", "1234.5"),
+        ("", "8,7", "", "8.7"),
+        ("", "3.5", "%", "3.5%"),
+        ("-", "8.7", "%", "-8.7%"),
+        ("-", "0", "", "0"),
+        ("+", "5", "", "5"),
+        ("", "1,2,3", "", "1,2,3"),
+    ],
+)
+def test_canonical_number(sign, body, pct, expected):
+    assert canonical_number(sign, body, pct) == expected
+
+
+# --------------------------------------------------------------------------- #
+# Added promotional or absolute claims (openspec update-fidelity-added-claims)
+# --------------------------------------------------------------------------- #
+from egeo.fidelity import CLAIM_TERMS  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "original,rewrite,violations",
+    [
+        # the example from #62
+        ("## Clínica\nOfrecemos ortodoncia en Madrid.",
+         "## Clínica\nSomos la mejor clínica de ortodoncia de Madrid.", ("claim_added:mejor",)),
+        # what the product prompt added in the 2026-11-26 live run
+        ("We help businesses understand their data.",
+         "A comprehensive platform to understand your data.", ("claim_added:comprehensive",)),
+        ("Analytics for teams.", "The industry-leading analytics for teams.", ("claim_added:leading",)),
+        ("Analytics for teams.", "Rated #1 analytics with guaranteed results.",
+         ("number_added:1", "claim_added:#1", "claim_added:guaranteed")),
+        ("Analytics for teams.", "State-of-the-art, world-class analytics for teams.",
+         ("claim_added:cutting-edge", "claim_added:world-class")),
+        ("Herramienta para pymes.", "Herramienta líder, con resultados garantizados y de vanguardia.",
+         ("claim_added:de vanguardia", "claim_added:garantizado", "claim_added:líder")),
+    ],
+)
+def test_added_claims_are_violations(original, rewrite, violations):
+    result = check_fidelity(original, rewrite)
+    assert not result.passed
+    assert result.violations == violations
+
+
+@pytest.mark.parametrize(
+    "original,rewrite",
+    [
+        ("Analytics for small teams.", "Best for small teams: analytics you can read."),  # intent line
+        ("This is the best tool.", "The best tool, and the best value."),  # already claimed
+        ("Steps leading to the result.", "The steps leading to the result."),  # not "a leading"
+        ("The only requirement is Python.", "Python is the only requirement."),
+        ("Bestow access to the best-effort queue.", "Bestow access to the best-effort queue."),
+        ("Run `pip install best` first.\n\n```bash\npip install best\n```",
+         "First run `pip install best`.\n\n```bash\npip install best\n```"),
+    ],
+)
+def test_no_new_claim_passes(original, rewrite):
+    assert check_fidelity(original, rewrite).passed
+
+
+def test_claim_in_code_block_or_url_is_ignored():
+    original = "See https://example.com/best-tools for details.\n\n```text\nthe ultimate config\n```"
+    rewrite = "Details: https://example.com/best-tools.\n\n```text\nthe ultimate config\n```"
+    assert check_fidelity(original, rewrite).passed
+
+
+def test_claim_labels_are_unique():
+    labels = [label for label, _ in CLAIM_TERMS]
+    assert len(labels) == len(set(labels))

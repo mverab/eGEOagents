@@ -8,6 +8,10 @@ A rewrite may change wording, order and emphasis. It may NOT change facts. The r
 - ``link_added:<url>``       : a URL in the rewrite is not in the original.
 - ``number_removed:<n>``     : a normalized number in the original is missing from the rewrite.
 - ``number_added:<n>``       : a normalized number in the rewrite is not in the original.
+- ``claim_added:<term>``     : a promotional or absolute claim term (``CLAIM_TERMS``) appears in the
+                               rewrite and nowhere in the original. "Best for ..." (intent fit) is
+                               not a claim. Terms only, never meaning: a new feature such as
+                               "real-time" is not caught.
 - ``table_rows_decreased``   : fewer table rows (lines whose stripped form starts with ``|``).
 - ``code_block_changed``     : the tuple of fenced code blocks (exact text, in order) differs.
 - ``too_short`` / ``too_long``: rewrite/original word ratio < min_ratio or > max_ratio. Only
@@ -17,16 +21,33 @@ Extraction details (tests depend on them):
 - URLs: targets of Markdown links/images ``[text](URL)`` / ``![alt](URL)`` (URL = text up to the
   first whitespace or ``)``), autolinks ``<http...>``, and bare ``http://`` / ``https://`` URLs
   (stop at whitespace, ``)``, ``>``, ``]``, ``"`` or ``'``; strip trailing ``.,;:``).
-- Numbers: regex ``(?<![\\w.])[$€£]?\\d[\\d,]*(?:\\.\\d+)?%?`` applied to the text AFTER removing all
-  URLs and all fenced code blocks. Normalize by removing ``$``, ``€``, ``£`` and ``,``
-  (``"$1,185"`` -> ``"1185"``, ``"40%"`` stays ``"40%"``).
+- Numbers: tokens matched by ``_NUM`` in the text AFTER removing all URLs and all fenced code
+  blocks, then reduced to a canonical value by :func:`canonical_number` (issue #62, reported by
+  LuisMiSan). Comparison is by value, sign and ``%``, not by spelling:
+  - a sign (``-``, ``−``, ``+``) counts only when it is not preceded by a digit or letter, so
+    ``-8.7%`` is negative while ``8-10`` and ``2026-08-11`` stay positive parts;
+  - both ``.`` and ``,`` present: the last one is the decimal separator
+    (``1.234,50`` and ``1,234.50`` -> ``1234.5``);
+  - thousands grouping that cannot be a decimal: commas (``1,185``, ``$1,234,567``, Indian
+    ``1,00,000``) or two or more dot groups (``10.000.000``);
+  - a single separator otherwise is decimal (``8,7`` and ``8.7`` -> ``8.7``; ``0,125`` ->
+    ``0.125``). A single dot group (``1.185``) is ambiguous and is read as a decimal, so
+    ``1.185`` -> ``1185`` is a violation: it catches a corrupted English decimal, at the cost
+    of flagging the same value written the Spanish way. The gate prefers a false alarm to a
+    silent miss (point raised in #104);
+  - a plain integer is compared by value (``03`` -> ``3``);
+  - anything else (``1,2,3``, version ``2.4.0``) keeps its digits and separators as written;
+  - ``$``, ``€``, ``£`` are dropped and ``%`` is kept (``40`` and ``40%`` differ).
+  Known limit: a comma followed by exactly three digits is read as thousands, so a Spanish
+  ``1,185`` (one point one eight five) equals ``1185``. Reading it as a decimal would flag every
+  English ``1,185`` -> ``1185``.
 - Fenced code blocks: from an opening fence line (``` or ~~~) through its closing fence line, lines
   joined with ``\n`` and no trailing newline (e.g. ``"```bash\npip install x\n```"``).
 - Heading line: the first line of the text if it matches ``^#{1,6}[ \t]``, else ``""``.
 - Word count: ``len(re.findall(r"\\w+", text))``.
 
 Violations are reported in this order: heading, links removed, links added, numbers removed,
-numbers added, table rows, code blocks, length. Within a group, sort values alphabetically.
+numbers added, claims added, table rows, code blocks, length. Within a group, sort values alphabetically.
 """
 from __future__ import annotations
 
@@ -43,6 +64,7 @@ class Invariants:
     heading_line: str
     links: FrozenSet[str]
     numbers: FrozenSet[str]
+    claims: FrozenSet[str]
     table_rows: int
     code_blocks: Tuple[str, ...]
     word_count: int
@@ -55,14 +77,52 @@ class FidelityResult:
 
 
 import re as _re
+from decimal import Decimal, InvalidOperation
 
 _MD_LINK = _re.compile(r"!?\[[^\]]*\]\(([^\s)]+)")
 _AUTOLINK = _re.compile(r"<(https?://[^>\s]+)>")
 _BARE = _re.compile(r"https?://[^\s)>\]\"']+")
-_NUM = _re.compile(r"(?<![a-zA-Z0-9_.])[$€£]?\d[\d,]*(?:\.\d+)?%?")
-_AR_DIGITS_MAP = str.maketrans("٠١٢٣٤٥٦٧٨٩٪", "0123456789%")
-_AR_DIAC_FID = _re.compile(r"[\u064B-\u065F\u0670\u0640]")
+_NUM = _re.compile(r"(?<![\w.,])([-\u2212+]?)[$€£]?(\d+(?:[.,]\d+)*)(%?)")
+# Thousands grouping that cannot be a decimal: commas (1,185 / 1,234,567 / Indian 1,00,000),
+# or two or more dot groups (10.000.000). A single dot group (1.185) is ambiguous and stays a
+# decimal, so a corrupted English decimal (1.185 -> 1185) is caught. Leading digit 1-9, so
+# 0,125 and 0.125 are decimals.
+_THOUSANDS = _re.compile(r"[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}|[1-9]\d{0,2}(?:\.\d{3}){2,}")
 _WORD = _re.compile(r"\w+")
+
+# Promotional or absolute claim terms (English and Spanish). Matched case-insensitively on whole
+# words, in prose only (URLs and code blocks removed). A term is a violation only when the
+# original has no match for it at all, so a page that already says "best" may keep saying it.
+# Bare "leading" and "only" are left out on purpose ("leading to", "the only requirement").
+_B = r"(?<![\w-])"
+_E = r"(?![\w-])"
+CLAIM_TERMS = (
+    ("best", _B + r"best" + _E + r"(?!\s+for\b)"),
+    ("#1", r"(?<![\w#])#\s?1(?!\d)"),
+    ("number one", _B + r"(?:number|no\.)\s?(?:one|1)" + _E),
+    ("leading", _B + r"(?:the|a|industry|market)[\s-]leading" + _E),
+    ("top-rated", _B + r"top[\s-](?:rated|notch)" + _E),
+    ("world-class", _B + r"world[\s-]class" + _E),
+    ("ultimate", _B + r"ultimate" + _E),
+    ("premier", _B + r"premier" + _E),
+    ("unmatched", _B + r"(?:unmatched|unrivall?ed|unparall?eled|unbeatable|unbeaten)" + _E),
+    ("guaranteed", _B + r"guarantee[sd]?" + _E),
+    ("revolutionary", _B + r"(?:revolutionary|groundbreaking|game[\s-]changing)" + _E),
+    ("cutting-edge", _B + r"(?:cutting[\s-]edge|state[\s-]of[\s-]the[\s-]art)" + _E),
+    ("comprehensive", _B + r"comprehensive" + _E),
+    ("award-winning", _B + r"award[\s-]winning" + _E),
+    ("perfect", _B + r"perfect(?:ly)?" + _E),
+    ("most", _B + r"most\s+(?:trusted|popular|advanced|powerful|reliable)" + _E),
+    ("fastest", _B + r"(?:fastest|cheapest|easiest|smartest)" + _E),
+    ("mejor", _B + r"(?:el|la|los|las)\s+mejor(?:es)?" + _E),
+    ("líder", _B + r"l[ií]der(?:es)?" + _E),
+    ("número uno", _B + r"n[uú]mero\s+uno" + _E),
+    ("garantizado", _B + r"garantizad[oa]s?" + _E),
+    ("revolucionario", _B + r"revolucionari[oa]s?" + _E),
+    ("inigualable", _B + r"(?:inigualables?|insuperables?|incomparables?)" + _E),
+    ("de vanguardia", _B + r"de\s+vanguardia" + _E),
+)
+_CLAIM_RES = tuple((label, _re.compile(rx, _re.IGNORECASE)) for label, rx in CLAIM_TERMS)
 
 
 def _code_blocks(text):
@@ -87,6 +147,30 @@ def _links(text):
     return frozenset(found)
 
 
+def canonical_number(sign: str, body: str, percent: str = "") -> str:
+    """Canonical key for one number token; see the module docstring for the rules."""
+    if "." in body and "," in body:
+        dec = "." if body.rfind(".") > body.rfind(",") else ","
+        value = body.replace("," if dec == "." else ".", "").replace(dec, ".")
+    elif _THOUSANDS.fullmatch(body):
+        value = body.replace(".", "").replace(",", "")
+    elif body.count(".") + body.count(",") == 1:
+        value = body.replace(",", ".")
+    elif body.isdigit():
+        value = body  # "03" and "3" are the same value
+    else:
+        value = None
+    if value is not None:
+        try:
+            text = format(Decimal(value).normalize(), "f")
+        except InvalidOperation:
+            text = body
+    else:
+        text = body
+    negative = sign in ("-", "\u2212") and text.strip("0.") != ""
+    return ("-" if negative else "") + text + percent
+
+
 def extract_invariants(text: str) -> Invariants:
     first = text.split("\n", 1)[0]
     heading = first.strip() if _re.match(r"^#{1,6}[ \t]", first) else ""
@@ -97,10 +181,10 @@ def extract_invariants(text: str) -> Invariants:
     links = _links(prose)
     for u in sorted(links, key=len, reverse=True):
         prose = prose.replace(u, " ")
-    prose_norm = prose.translate(_AR_DIGITS_MAP)
-    numbers = frozenset(_re.sub(r"[$€£,]", "", n) for n in _NUM.findall(prose_norm))
+    numbers = frozenset(canonical_number(sign, body, pct) for sign, body, pct in _NUM.findall(prose))
+    claims = frozenset(label for label, rx in _CLAIM_RES if rx.search(prose))
     rows = sum(1 for ln in text.split("\n") if ln.strip().startswith("|"))
-    return Invariants(heading, links, numbers, rows, blocks, len(_WORD.findall(_AR_DIAC_FID.sub("", text))))
+    return Invariants(heading, links, numbers, claims, rows, blocks, len(_WORD.findall(text)))
 
 
 def check_fidelity(original: str, rewritten: str, *, min_ratio: float = MIN_RATIO, max_ratio: float = MAX_RATIO) -> FidelityResult:
@@ -112,6 +196,7 @@ def check_fidelity(original: str, rewritten: str, *, min_ratio: float = MIN_RATI
     v += [f"link_added:{u}" for u in sorted(b.links - a.links)]
     v += [f"number_removed:{n}" for n in sorted(a.numbers - b.numbers)]
     v += [f"number_added:{n}" for n in sorted(b.numbers - a.numbers)]
+    v += [f"claim_added:{c}" for c in sorted(b.claims - a.claims)]
     if b.table_rows < a.table_rows:
         v.append("table_rows_decreased")
     if a.code_blocks != b.code_blocks:
