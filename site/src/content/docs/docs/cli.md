@@ -63,6 +63,7 @@ GEO_EVAL_MOCK=1 egeo optimize examples/sample-input.md --out-dir /tmp/egeo
 Before anything is written, the rewrite is compared with the original using deterministic rules:
 
 - no link or number removed, and none added;
+- no promotional or absolute claim ("comprehensive", "industry-leading", "#1", "guaranteed", "la mejor", …) that the original never made; "Best for …" is allowed;
 - no table row lost, and fenced code blocks unchanged;
 - at least 80% of the original word count.
 

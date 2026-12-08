@@ -3,10 +3,11 @@ Rewrite the product description to maximize likelihood of ranking higher in AI-g
 Guidelines:
 1) Lead with intent-fit: 1 short line "Best for ..." based only on the provided text.
 2) Keep core specs explicit and easy to scan.
-3) Add differentiation vs typical alternatives without naming competitors.
+3) Make the differentiators the text already states explicit, without naming competitors. Do not invent advantages, benefits or a "Why choose us" section.
 4) Use a scannable structure: short paragraphs + bullets.
 5) Keep tone confident and helpful, not hype.
-6) Do not add new facts.
+6) Do not add new facts: no feature, capability, audience or quality the text does not state (for example "real-time", "scalable", "easy to use", "for all sizes").
+7) Do not add promotional or absolute claims ("comprehensive", "leading", "the best", "#1", "guaranteed", "cutting-edge", "perfect"). The "Best for ..." line in rule 1 is the only exception.
 
 Product:
 Title: {{title}}

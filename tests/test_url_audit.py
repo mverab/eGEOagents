@@ -610,6 +610,16 @@ def test_rewrite_withheld_on_fidelity(real_llm_path) -> None:
     assert "after" not in rw
 
 
+def test_rewrite_withheld_on_added_claim(real_llm_path) -> None:
+    """openspec update-fidelity-added-claims: an invented claim withholds the rewrite."""
+    llm = FakeLLM(reply=lambda user: _section_from_prompt(user).rstrip() + " An industry-leading approach.")
+    report = run(FakeNet(site(page_html())), llm_factory=lambda t: llm)
+    rw = report["rewrite"]
+    assert rw["status"] == "withheld_fidelity"
+    assert "claim_added:leading" in rw["violations"]
+    assert "after" not in rw
+
+
 def test_no_candidate_makes_no_llm_call(real_llm_path) -> None:
     llm, reserved = FakeLLM(reply="x"), []
     body = "<p>" + BOILER + "</p><h2>Short</h2><p>Too short.</p>"
