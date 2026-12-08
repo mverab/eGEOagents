@@ -28,6 +28,7 @@ from geo_eval import Candidate
 from . import fidelity
 from .agents import CONTENT_TYPES, AnalysisResult, RankResult, RewriteResult, SchemaResult
 from .runtimes import RuntimeAdapter
+from .sections import count_words
 
 __all__ = [
     "OptimizeResult",
@@ -60,7 +61,7 @@ def detect_content_type(body: str) -> str:
             continue
         if re.match(r"^#{1,6}[ \t]", line):
             headings += 1
-        words += len(re.findall(r"\w+", line))
+        words += count_words(line)
     return "article" if words >= ARTICLE_MIN_WORDS or headings >= ARTICLE_MIN_HEADINGS else "product"
 
 

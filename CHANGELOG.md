@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Fidelity gate (`egeo optimize`, both modes of `egeo fix-gaps`, the URL audit): numbers written next to a non-Latin letter are now checked. Before, changing `增长35%` to `增长53%` passed, as did the same change in Japanese, Korean or Arabic text. Rewriting a number in another script (`٢٥٪` or `３５％` as ASCII digits) no longer counts as a change. Reported by mlubbad in #101.
+- Word counts no longer split a word at each combining mark (Arabic and Hebrew vowel marks, Devanagari vowel signs, decomposed accents). The inflated counts could trip the gate's length rule and pick the article prompt for a short page (#101).
+
 ## [2.5.0] - 2026-12-08
 
 ### Added

@@ -22,8 +22,11 @@ Extraction details (tests depend on them):
   first whitespace or ``)``), autolinks ``<http...>``, and bare ``http://`` / ``https://`` URLs
   (stop at whitespace, ``)``, ``>``, ``]``, ``"`` or ``'``; strip trailing ``.,;:``).
 - Numbers: tokens matched by ``_NUM`` in the text AFTER removing all URLs and all fenced code
-  blocks, then reduced to a canonical value by :func:`canonical_number` (issue #62, reported by
-  LuisMiSan). Comparison is by value, sign and ``%``, not by spelling:
+  blocks and writing digits, ``%`` and Arabic separators of any script in ASCII (``٢٥٪``,
+  ``２５％`` -> ``25%``). Digits right after a Latin letter are part of an identifier (``GPT4``);
+  after a letter of any other script they are a number (``增长35%``; #101). Tokens are then
+  reduced to a canonical value by :func:`canonical_number` (issue #62, reported by LuisMiSan).
+  Comparison is by value, sign and ``%``, not by spelling:
   - a sign (``-``, ``−``, ``+``) counts only when it is not preceded by a digit or letter, so
     ``-8.7%`` is negative while ``8-10`` and ``2026-08-11`` stay positive parts;
   - both ``.`` and ``,`` present: the last one is the decimal separator
@@ -44,7 +47,7 @@ Extraction details (tests depend on them):
 - Fenced code blocks: from an opening fence line (``` or ~~~) through its closing fence line, lines
   joined with ``\n`` and no trailing newline (e.g. ``"```bash\npip install x\n```"``).
 - Heading line: the first line of the text if it matches ``^#{1,6}[ \t]``, else ``""``.
-- Word count: ``len(re.findall(r"\\w+", text))``.
+- Word count: :func:`egeo.sections.count_words`.
 
 Violations are reported in this order: heading, links removed, links added, numbers removed,
 numbers added, claims added, table rows, code blocks, length. Within a group, sort values alphabetically.
@@ -79,16 +82,20 @@ class FidelityResult:
 import re as _re
 from decimal import Decimal, InvalidOperation
 
+from .sections import count_words
+
 _MD_LINK = _re.compile(r"!?\[[^\]]*\]\(([^\s)]+)")
 _AUTOLINK = _re.compile(r"<(https?://[^>\s]+)>")
 _BARE = _re.compile(r"https?://[^\s)>\]\"']+")
-_NUM = _re.compile(r"(?<![\w.,])([-\u2212+]?)[$€£]?(\d+(?:[.,]\d+)*)(%?)")
+_LATIN = r"A-Za-z\u00aa\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u1e00-\u1eff"
+# Runs on the output of _ascii_numbers. The sign's own lookbehind keeps "ב-25%" positive.
+_NUM = _re.compile(rf"(?<![{_LATIN}0-9_.,])((?:(?<!\w)[-\u2212+])?)[$€£]?([0-9]+(?:[.,][0-9]+)*)(%?)")
+_NUMBER_SIGNS = str.maketrans({"\u066a": "%", "\uff05": "%", "\u066b": ".", "\u066c": ","})
 # Thousands grouping that cannot be a decimal: commas (1,185 / 1,234,567 / Indian 1,00,000),
 # or two or more dot groups (10.000.000). A single dot group (1.185) is ambiguous and stays a
 # decimal, so a corrupted English decimal (1.185 -> 1185) is caught. Leading digit 1-9, so
 # 0,125 and 0.125 are decimals.
 _THOUSANDS = _re.compile(r"[1-9]\d{0,2}(?:,\d{2,3})*,\d{3}|[1-9]\d{0,2}(?:\.\d{3}){2,}")
-_WORD = _re.compile(r"\w+")
 
 # Promotional or absolute claim terms (English and Spanish). Matched case-insensitively on whole
 # words, in prose only (URLs and code blocks removed). A term is a violation only when the
@@ -147,6 +154,11 @@ def _links(text):
     return frozenset(found)
 
 
+def _ascii_numbers(text: str) -> str:
+    """Digits of every script, percent signs and Arabic separators, written in ASCII."""
+    return _re.sub(r"\d", lambda m: str(int(m.group())), text).translate(_NUMBER_SIGNS)
+
+
 def canonical_number(sign: str, body: str, percent: str = "") -> str:
     """Canonical key for one number token; see the module docstring for the rules."""
     if "." in body and "," in body:
@@ -181,10 +193,10 @@ def extract_invariants(text: str) -> Invariants:
     links = _links(prose)
     for u in sorted(links, key=len, reverse=True):
         prose = prose.replace(u, " ")
-    numbers = frozenset(canonical_number(sign, body, pct) for sign, body, pct in _NUM.findall(prose))
+    numbers = frozenset(canonical_number(sign, body, pct) for sign, body, pct in _NUM.findall(_ascii_numbers(prose)))
     claims = frozenset(label for label, rx in _CLAIM_RES if rx.search(prose))
     rows = sum(1 for ln in text.split("\n") if ln.strip().startswith("|"))
-    return Invariants(heading, links, numbers, claims, rows, blocks, len(_WORD.findall(text)))
+    return Invariants(heading, links, numbers, claims, rows, blocks, count_words(text))
 
 
 def check_fidelity(original: str, rewritten: str, *, min_ratio: float = MIN_RATIO, max_ratio: float = MAX_RATIO) -> FidelityResult:

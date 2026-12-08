@@ -226,3 +226,43 @@ def test_claim_in_code_block_or_url_is_ignored():
 def test_claim_labels_are_unique():
     labels = [label for label, _ in CLAIM_TERMS]
     assert len(labels) == len(set(labels))
+
+
+# Numbers and words outside the Latin script (reported by mlubbad in #101).
+
+@pytest.mark.parametrize("original, rewrite, violations", [
+    ("增长35% 今年", "增长53% 今年", ("number_removed:35%", "number_added:53%")),
+    ("売上は120億円です", "売上は210億円です", ("number_removed:120", "number_added:210")),
+    ("매출은35%증가", "매출은53%증가", ("number_removed:35%", "number_added:53%")),
+    ("نمو و25% سنويا", "نمو و52% سنويا", ("number_removed:25%", "number_added:52%")),
+    ("نمو بـ٢٥٪ سنويا", "نمو بـ٥٢٪ سنويا", ("number_removed:25%", "number_added:52%")),
+    ("نمو ٢٥٪ سنويا", "نمو ٢٥ سنويا", ("number_removed:25%", "number_added:25")),
+    ("增长 ３５％", "增长 ３５", ("number_removed:35%", "number_added:35")),
+])
+def test_changed_non_latin_numbers_are_caught(original, rewrite, violations):
+    assert check_fidelity(original, rewrite).violations == violations
+
+
+@pytest.mark.parametrize("original, rewrite", [
+    ("نمو ٢٥٪ سنويا", "نمو 25% سنويا"),          # Arabic-Indic digits and percent sign
+    ("رشد ۲۵٪ سالانه", "رشد 25% سالانه"),        # Persian digits
+    ("वृद्धि २५% वर्ष", "वृद्धि 25% वर्ष"),            # Devanagari digits
+    ("增长 ３５％", "增长 35%"),                  # fullwidth digits and percent sign
+    ("السعر ١٬٢٣٤٫٥٠ ريال", "السعر 1,234.50 ريال"),  # Arabic separators
+    ("عدد ١٬٢٣٤ مستخدم", "عدد 1234 مستخدم"),
+    ("增长35%", "增长 35%"),                      # spacing is not a change
+    ("ב-25% מהמקרים", "ב 25% מהמקרים"),           # a hyphen after a letter is not a minus sign
+])
+def test_same_non_latin_values_pass(original, rewrite):
+    assert check_fidelity(original, rewrite).violations == ()
+
+
+@pytest.mark.parametrize("text", ["GPT4 y B2B", "café5", "naïve7", "utf8_3"])
+def test_digits_inside_latin_identifiers_are_not_numbers(text):
+    assert extract_invariants(text).numbers == frozenset()
+
+
+def test_removing_arabic_vowel_marks_is_not_a_length_change():
+    vocalized = "مُحَمَّد كَتَبَ الدَّرْسَ " * 10
+    plain = "محمد كتب الدرس " * 10
+    assert check_fidelity(vocalized, plain).violations == ()
