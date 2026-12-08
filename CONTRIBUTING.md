@@ -9,6 +9,7 @@ Thank you for your interest in contributing to E-GEO! This document provides gui
 - [Development Workflow](#development-workflow)
 - [Pull Request Process](#pull-request-process)
 - [Test Evidence](#test-evidence)
+- [Versioning and Releases](#versioning-and-releases)
 - [Third-Party Provider Integrations](#third-party-provider-integrations)
 - [Coding Standards](#coding-standards)
 - [Testing Guidelines](#testing-guidelines)
@@ -133,6 +134,38 @@ pull request, including ones that were open when the rules were adopted.
 
 A PR is merged only when the evidence is in the description, CI is green, and
 every review point is resolved.
+
+## Versioning and Releases
+
+Every merged change that alters the installed package ships to PyPI on its own, as a small
+release. Versions follow [Semantic Versioning](https://semver.org/):
+
+| Level | Example | Use it for |
+|---|---|---|
+| **Patch** (default) | 2.5.0 → 2.5.1 | Fixes, and small opt-in additions that leave existing behaviour as it was (a new flag, an optional engine, a new message) |
+| **Minor** | 2.5.x → 2.6.0 | A change to default behaviour or output, or a capability that changes how people use E-GEO |
+| **Major** | 2.x → 3.0.0 | Removing or breaking something existing users rely on (a command, a flag, a file format) |
+
+A minor version is meant to be a meaningful step. Everything smaller is a patch.
+
+**What a PR must do.** If it changes the package (`egeo/`, `collectors/`, `prompts/`,
+`geo_eval.py`, `llm_client.py`, `pyproject.toml`, packaged resources), add one line under
+`## [Unreleased]` in `CHANGELOG.md` saying what changes for users. That line becomes the
+release note. The `Changelog` check fails without it. A maintainer can add the `no-changelog`
+label when nothing user-visible changes (a refactor, a test-only helper).
+
+**What happens on merge.** `.github/workflows/publish-pypi.yml` runs on every push to `main` (until its new version is installed from `.github/workflows-to-install/`, releases stay manual):
+
+1. If there are entries under `[Unreleased]` and the package changed since the last tag, it
+   bumps the version, moves the entries into the new section and commits
+   `chore(release): X.Y.Z`.
+2. It tags the version, creates the GitHub Release from that section, and publishes to PyPI.
+
+The step is a patch by default. Maintainers set it with a label on the PR before merging:
+- `release:minor` or `release:major` for a bigger step;
+- `release:skip` to hold the release, so the entries ship with the next merge.
+
+Contributors don't edit the version number; `scripts/release.py` does.
 
 ## Third-Party Provider Integrations
 

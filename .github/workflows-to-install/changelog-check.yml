@@ -1,0 +1,29 @@
+name: Changelog
+
+# A PR that changes the shipped package must add an entry under [Unreleased] in CHANGELOG.md:
+# that entry becomes the release note of the patch published when the PR is merged.
+# A maintainer can add the `no-changelog` label when nothing user-visible changes.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    name: Changelog entry
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Check [Unreleased]
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: python scripts/release.py check-pr --base "$BASE_SHA" --labels "$LABELS"
