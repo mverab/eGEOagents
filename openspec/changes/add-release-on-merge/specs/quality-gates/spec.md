@@ -32,3 +32,13 @@ On every push to `main`, when `[Unreleased]` has entries and package files chang
 
 - **WHEN** a merged PR changes only documentation
 - **THEN** no version is bumped and nothing is published
+
+#### Scenario: Version bumped by hand
+
+- **WHEN** a `chore(release): 2.6.0` PR is merged and `v2.6.0` does not exist
+- **THEN** 2.6.0 is tagged, released on GitHub and published to PyPI, with no further bump
+
+#### Scenario: Manual run
+
+- **WHEN** a maintainer dispatches the workflow or publishes a GitHub Release by hand
+- **THEN** the package is built and uploaded to PyPI although the release job is skipped

@@ -154,7 +154,7 @@ A minor version is meant to be a meaningful step. Everything smaller is a patch.
 release note. The `Changelog` check fails without it. A maintainer can add the `no-changelog`
 label when nothing user-visible changes (a refactor, a test-only helper).
 
-**What happens on merge.** `.github/workflows/publish-pypi.yml` runs on every push to `main` (until its new version is installed from `.github/workflows-to-install/`, releases stay manual):
+**What happens on merge.** `.github/workflows/publish-pypi.yml` runs on every push to `main`:
 
 1. If there are entries under `[Unreleased]` and the package changed since the last tag, it
    bumps the version, moves the entries into the new section and commits
