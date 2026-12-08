@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-08
+
 ### Added
 - Optional monid engine for the loop-mode SERP collector (`MONID_API_KEY`): Baidu web results from Search1API through Monid, a third-party intermediary, with a recorded fixture and a doctor check. Selected only with `--engine monid` or `collectors.serp.engine: monid`; the `brave` engine is unchanged.
 - `egeo loop decide` reads the AI Overview stream. New proposal `escalate_uncited`: Google showed an AI Overview in the last 3 observations that had one and never cited your domain. The proposal lists the domains cited instead. It is graded from later AI Overview observations, with a new grade `unobservable` when no overview was shown. Passes without an AI Overview are not counted as uncited, and workspaces without the optional `ai_overview` collector behave as before (openspec `add-decide-ai-overview-citations`).
