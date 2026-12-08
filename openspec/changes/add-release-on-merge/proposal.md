@@ -20,7 +20,7 @@ Owner decision (2026-12-08): ship patches automatically on merge, and keep minor
 ## Impact
 
 - Affected spec: `quality-gates`.
-- The two workflow files ship under `.github/workflows-to-install/`, because the GitHub App that wrote this change has no `workflows` permission. They take effect when a maintainer moves them into `.github/workflows/`. **That push publishes 2.5.0**: `main` is at 2.5.0 (#109) with no `v2.5.0` tag, so step 2 runs on it.
+- The two workflow files were first merged under `.github/workflows-to-install/` (#111), because the GitHub App that wrote them has no `workflows` permission, and were installed in a follow-up PR. 2.5.0 was published by hand on 2026-12-08, so the installing push publishes nothing.
 - Every later merge with a changelog entry and a package change publishes a patch to PyPI with no further action. `release:skip` holds one.
 - The workflow pushes to `main` with `GITHUB_TOKEN`. That works while `main` has no branch protection (true on 2026-12-08); a protection rule would need an exception for it.
-- Not verified before merge: the workflow cannot run from a branch (it reacts to pushes to `main`), and the `pypi` environment's protection rules could not be read from the session. If that environment requires a reviewer, each publish waits for an approval click.
+- Not verified before merge: the workflow cannot run from a branch (it reacts to pushes to `main`). The `pypi` environment has no protection rules (checked 2026-12-08), so publishes do not wait for approval.

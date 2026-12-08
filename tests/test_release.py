@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 _spec = importlib.util.spec_from_file_location("release", ROOT / "scripts" / "release.py")
@@ -120,3 +121,24 @@ def test_repository_version_files_agree():
     assert f'__version__ = "{version}"' in (ROOT / "egeo" / "__init__.py").read_text(encoding="utf-8")
     assert f"## CLI (egeo, v{version})" in (ROOT / "site" / "public" / "llms-full.txt").read_text(encoding="utf-8")
     assert f"## [{version}] - " in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+def _release_jobs() -> dict:
+    path = ROOT / ".github" / "workflows" / "publish-pypi.yml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"]
+
+
+def test_manual_publish_is_not_skipped_with_the_release_job():
+    """On `release` and `workflow_dispatch` the release job is skipped. GitHub skips every job
+    downstream of a skipped one unless its own `if` calls a status function."""
+    jobs = _release_jobs()
+    assert "event_name == 'push'" in jobs["release"]["if"]
+    for name in ("build", "publish"):
+        condition = jobs[name].get("if", "")
+        assert "always()" in condition or "!cancelled()" in condition, f"{name} is skipped on manual runs"
+    assert "needs.build.result == 'success'" in jobs["publish"]["if"]  # never upload a failed build
+
+
+def test_a_hand_made_release_commit_is_published():
+    """A merged `chore(release): X.Y.Z` PR has no tag yet, so the release job must run on it."""
+    assert "head_commit" not in _release_jobs()["release"]["if"]
