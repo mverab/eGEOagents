@@ -198,6 +198,7 @@ call produced by the contributor.
 | `brave`, `serpbase` | project maintainers | — |
 | `serply` | contributed by `googio`; no maintainer named | #63, before these rules |
 | `goanyapi` (SERP and `ai_overview`) | contributed by `shineforever`; no maintainer named | #79, #94, before these rules |
+| `monid` | `ZqyDaoDao` | #95 |
 
 When an integration breaks, the maintainers open an issue and mention the
 maintainer listed here. With no fix in 30 days, the integration is removed.
