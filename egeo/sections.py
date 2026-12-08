@@ -16,11 +16,12 @@ Rules (all enforced by tests):
 - ``Section.text`` is the exact source text from the heading line (or document
   start) up to, not including, the next heading line; it keeps its trailing newlines.
 - ``join_sections(split_sections(body)) == body`` for every input, byte for byte.
-- ``word_count`` is ``len(re.findall(r"\\w+", text))``.
+- ``word_count`` is :func:`count_words`: ``\\w+`` runs, after dropping Unicode combining marks.
 """
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import List, Sequence
 
@@ -38,7 +39,10 @@ class Section:
 
 
 def count_words(text: str) -> int:
-    return len(WORD_RE.findall(text))
+    # ``\w`` does not match combining marks, so a vowel mark or a decomposed accent would split
+    # its word in pieces (#101).
+    unmarked = "".join(c for c in text if not unicodedata.category(c).startswith("M"))
+    return len(WORD_RE.findall(unmarked))
 
 
 def _fence(line: str):

@@ -481,3 +481,8 @@ def test_rewriter_unescapes_double_escaped_newlines():
     kept = "Intro.\n\nUse `\\n` to break lines."
     out = Rewriter(client=_Client(kept), model="m", prompts_dir=prompts).rewrite("T", "Body")
     assert out.rewritten_description == kept
+
+
+def test_content_type_does_not_count_combining_marks_as_word_breaks():
+    """60 vocalized Arabic words are a short body, not a 150-word article (#101)."""
+    assert detect_content_type("مُحَمَّد " * 60) == "product"

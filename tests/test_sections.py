@@ -97,3 +97,13 @@ def test_section_is_frozen_dataclass() -> None:
     s = Section(id="s00", heading="", level=0, text="x", word_count=1)
     with pytest.raises(Exception):
         s.text = "y"  # type: ignore[misc]
+
+
+@pytest.mark.parametrize("text, words", [
+    ("مُحَمَّد", 1),            # Arabic vowel marks
+    ("हिन्दी भाषा", 2),         # Devanagari vowel signs
+    ("שָׁלוֹם", 1),            # Hebrew niqqud
+    ("résumé", 1),  # decomposed Latin accents
+])
+def test_combining_marks_do_not_split_words(text: str, words: int) -> None:
+    assert count_words(text) == words
