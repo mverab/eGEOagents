@@ -530,7 +530,8 @@ def optimize_content(
 ) -> OptimizeResult:
     """Run analyze → rank → rewrite → fidelity gate → rank → index and write artifacts."""
     title, description, raw_frontmatter, parsed_fm = _derive_title_and_body(content)
-    effective_query = query or f"best {title}".strip()
+    target_query = (query or "").strip() or None
+    effective_query = target_query or f"best {title}".strip()
     if content_type == "auto":
         content_type = detect_content_type(description)
     elif content_type not in CONTENT_TYPES:
@@ -548,13 +549,18 @@ def optimize_content(
     before = ranker.rank(effective_query, [target_before, *competitors])
     rank_before = before.position_of(_TARGET_ID)
 
-    rewrite = rewriter.rewrite(title, description)
+    rewrite_kwargs: Dict[str, Any] = {"query": target_query} if target_query else {}
+    rewrite = rewriter.rewrite(title, description, **rewrite_kwargs)
     check = check_page_fidelity(description, rewrite.rewritten_description)
     fid: Dict[str, Any] = {"status": "passed", "violations": [], "attempts": 1}
     if not check.passed:
         fid["first_attempt_violations"] = list(check.violations)
         repaired = rewriter.rewrite(
-            title, description, previous=rewrite.rewritten_description, violations=check.violations
+            title,
+            description,
+            previous=rewrite.rewritten_description,
+            violations=check.violations,
+            **rewrite_kwargs,
         )
         recheck = check_page_fidelity(description, repaired.rewritten_description)
         fid["attempts"] = 2

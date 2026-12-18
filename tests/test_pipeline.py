@@ -261,8 +261,8 @@ class _ScriptedRuntime(PythonRuntime):
         runtime.content_types.append(content_type)
 
         class _R:
-            def rewrite(self, title, description, *, previous=None, violations=()):
-                runtime.calls.append({"previous": previous, "violations": tuple(violations)})
+            def rewrite(self, title, description, *, query=None, previous=None, violations=()):
+                runtime.calls.append({"query": query, "previous": previous, "violations": tuple(violations)})
                 return RewriteResult(title, description, runtime.outputs.pop(0))
 
         return _R()
@@ -486,3 +486,80 @@ def test_rewriter_unescapes_double_escaped_newlines():
 def test_content_type_does_not_count_combining_marks_as_word_breaks():
     """60 vocalized Arabic words are a short body, not a 150-word article (#101)."""
     assert detect_content_type("مُحَمَّد " * 60) == "product"
+
+
+def test_optimize_content_passes_query_to_rewriter_and_repair(tmp_path, monkeypatch):
+    runtime, result = _run(
+        tmp_path, monkeypatch, [LOSSY, GOOD], query="how to get cited in perplexity"
+    )
+    assert result.fidelity["status"] == "repaired"
+    assert len(runtime.calls) == 2
+    assert runtime.calls[0]["query"] == "how to get cited in perplexity"
+    assert runtime.calls[1]["query"] == "how to get cited in perplexity"
+
+
+def test_optimize_content_without_query_stays_backwards_compatible(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEO_EVAL_MOCK", "1")
+    outputs = [LOSSY, GOOD]
+
+    class _LegacyRuntime(PythonRuntime):
+        def make_rewriter(self, content_type="product"):
+            class _LegacyRewriter:
+                def rewrite(self, title, description, *, previous=None, violations=()):
+                    return RewriteResult(title, description, outputs.pop(0))
+
+            return _LegacyRewriter()
+
+    result = optimize_content(
+        runtime=_LegacyRuntime(),
+        content=GUIDE,
+        source="guide.md",
+        output_dir=tmp_path,
+        query=None,
+    )
+    assert result.fidelity["status"] == "repaired"
+
+
+def test_rewriter_injects_query_into_prompt_and_preserves_no_query_prompt():
+    captured = {}
+
+    class _Client:
+        def chat_json(self, *, model, system, user, temperature):
+            captured.update(system=system, user=user)
+            return {"rewritten_description": "ok"}
+
+    prompts = Path(__file__).resolve().parents[1] / "prompts"
+    article_rw = Rewriter(client=_Client(), model="m", prompts_dir=prompts, content_type="article")
+
+    article_rw.rewrite("T", "Body")
+    baseline_user = captured["user"]
+    assert "Target query:" not in baseline_user
+
+    article_rw.rewrite("T", "Body", query="   ")
+    assert captured["user"] == baseline_user
+
+    article_rw.rewrite("T", "Body", query="how to get cited {{title}}")
+    assert "Target query: how to get cited {{title}}" in captured["user"]
+
+    article_rw.rewrite(
+        "T",
+        "Body",
+        query="how to get cited",
+        previous="old draft",
+        violations=("link_removed:https://x.y",),
+    )
+    assert "Target query: how to get cited" in captured["user"]
+    assert "link_removed:https://x.y" in captured["user"]
+
+
+def test_mock_pipeline_with_query_passes_fidelity_gate(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEO_EVAL_MOCK", "1")
+    result = optimize_content(
+        runtime=get_runtime("python"),
+        content=SAMPLE_YAML_FRONTMATTER,
+        source="test.md",
+        output_dir=tmp_path,
+        query="what is generative engine optimization",
+    )
+    assert result.query == "what is generative engine optimization"
+    assert result.fidelity["status"] == "passed"

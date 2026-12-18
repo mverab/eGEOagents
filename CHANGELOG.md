@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `egeo fix-gaps`: tracker rows missing an explicit `cited`/`domain_cited` value or carrying an error/timeout signal are now skipped and reported in `skipped` instead of being treated as citation gaps and triggering rewrites.
 - `egeo loop decide`: intervention verification (`escalate_uncited` and `escalate_absent`) now matches against the intervened page URL instead of any page on the domain, and requires at least `VERIFIED_MIN_OBSERVATIONS` (2) consecutive trailing positive observations.
+- `egeo optimize` and page-mode `egeo fix-gaps`: when a target query is supplied, it is now passed to the full-page rewriter (including the fidelity repair attempt) and included in the prompt.
 
 ## [2.5.1] - 2026-12-08
 
