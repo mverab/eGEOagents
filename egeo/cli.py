@@ -150,7 +150,7 @@ def _cmd_optimize_prompts(args: argparse.Namespace) -> int:
 
 def _optimize_plan(args: argparse.Namespace, content: str) -> dict:
     """What ``egeo optimize`` would do, for ``--dry-run``."""
-    from .pipeline import _derive_title_and_body, _slugify
+    from .pipeline import _derive_title_and_body, _effective_query, _slugify
 
     title = _derive_title_and_body(content)[0]
     slug = _slugify(title)
@@ -165,7 +165,7 @@ def _optimize_plan(args: argparse.Namespace, content: str) -> dict:
     return {
         "source": str(Path(args.input)),
         "title": title,
-        "query": args.query or f"best {title}",
+        "query": _effective_query(args.query, title)[1],
         "schema_type": args.schema_type,
         "format": args.format,
         "runtime": args.runtime,

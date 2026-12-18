@@ -516,6 +516,11 @@ ranking score, and there is no total: a page can add these words and get worse.
 """
 
 
+def _effective_query(query: Optional[str], title: str) -> Tuple[Optional[str], str]:
+    target_query = (query or "").strip() or None
+    return target_query, target_query or f"best {title}".strip()
+
+
 def optimize_content(
     *,
     runtime: RuntimeAdapter,
@@ -530,8 +535,7 @@ def optimize_content(
 ) -> OptimizeResult:
     """Run analyze → rank → rewrite → fidelity gate → rank → index and write artifacts."""
     title, description, raw_frontmatter, parsed_fm = _derive_title_and_body(content)
-    target_query = (query or "").strip() or None
-    effective_query = target_query or f"best {title}".strip()
+    target_query, effective_query = _effective_query(query, title)
     if content_type == "auto":
         content_type = detect_content_type(description)
     elif content_type not in CONTENT_TYPES:

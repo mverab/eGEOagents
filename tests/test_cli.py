@@ -134,3 +134,24 @@ def test_optimize_dry_run_json_lists_the_files_a_real_run_writes(tmp_path, monke
         "runtime": "python",
         "files": real["written_files"],
     }
+
+
+def test_optimize_dry_run_matches_execution_query_normalization(tmp_path, monkeypatch, capsys):
+    import json
+
+    from egeo.cli import main
+
+    monkeypatch.setenv("GEO_EVAL_MOCK", "1")
+    page = tmp_path / "page.md"
+    page.write_text("# My Page\n\nBody text.\n", encoding="utf-8")
+
+    for raw_query, expected in (("   ", "best My Page"), ("  my query  ", "my query")):
+        out_dir = tmp_path / f"out-{len(raw_query)}"
+        argv = ["optimize", str(page), "--out-dir", str(out_dir), "--query", raw_query, "--json"]
+        assert main([*argv, "--dry-run"]) == 0
+        plan = json.loads(capsys.readouterr().out)
+        assert main([*argv, "--allow-lossy"]) == 0
+        real = json.loads(capsys.readouterr().out)
+        assert plan["query"] == expected
+        assert real["query"] == expected
+        assert plan["query"] == real["query"]
