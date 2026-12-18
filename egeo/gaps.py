@@ -99,21 +99,48 @@ def _parse_cited(value: Any) -> Optional[bool]:
     return None
 
 
-def _is_truthy_flag(value: Any) -> bool:
+def _has_error_value(value: Any) -> bool:
     if value is None or isinstance(value, bool):
         return bool(value)
     if isinstance(value, (int, float)):
-        return value != 0
-    return str(value).strip().lower() not in _NULLISH
+        return value == value and value != 0
+    if isinstance(value, (list, tuple, set, dict)):
+        return len(value) > 0
+    if isinstance(value, str):
+        return value.strip().lower() not in _NULLISH
+    return bool(value)
+
+
+def _is_bool_flag(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value == 1
+    if isinstance(value, str):
+        return value.strip().lower() in _TRUE
+    return False
+
+
+def _is_error_status(value: Any) -> bool:
+    if value is None or isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return value == value and value >= 400
+    text = str(value).strip()
+    if not text:
+        return False
+    if text.isdigit():
+        return int(text) >= 400
+    norm = re.sub(r"[\s_-]+", "_", text.lower()).strip("_")
+    return norm in _ERROR_STATUSES
 
 
 def _has_tracker_error(row: Dict[str, Any]) -> bool:
-    if _is_truthy_flag(row.get("error")):
+    if _has_error_value(row.get("error")):
         return True
-    if _is_truthy_flag(row.get("timeout")) or _is_truthy_flag(row.get("timed_out")):
+    if _is_bool_flag(row.get("timeout")) or _is_bool_flag(row.get("timed_out")):
         return True
-    status = str(row.get("status") or "").strip().lower()
-    if status in _ERROR_STATUSES:
+    if _is_error_status(row.get("status")):
         return True
     if "ok" in row and _parse_cited(row.get("ok")) is False:
         return True
@@ -164,17 +191,19 @@ def load_gaps(path: Path) -> GapsInput:
         raise GapsFormatError(f"{_FORMAT_HELP} ({exc})") from exc
 
     if isinstance(data, dict) and isinstance(data.get("entries"), list) and all(
-        isinstance(e, dict) and "query" in e and "domain_cited" in e for e in data["entries"]
+        isinstance(e, dict) and "query" in e for e in data["entries"]
     ):
         found: List[Gap] = []
         skipped: List[Dict[str, str]] = []
         for entry in data["entries"]:
-            query = str(entry["query"])
+            query = str(entry.get("query") or "")
+            if not query.strip():
+                continue
             if _has_tracker_error(entry):
                 skipped.append({"query": query, "reason": "tracker_error"})
                 continue
             raw_cited = entry.get("domain_cited")
-            if raw_cited is None or (isinstance(raw_cited, str) and not raw_cited.strip()):
+            if "domain_cited" not in entry or raw_cited is None or (isinstance(raw_cited, str) and not raw_cited.strip()):
                 skipped.append({"query": query, "reason": "missing_cited"})
                 continue
             cited = _parse_cited(raw_cited)

@@ -341,3 +341,94 @@ def test_geo_optimizer_skill_skips_null_domain_cited_and_timeout_status(tmp_path
         {"query": "open source AEO tools", "reason": "missing_cited"},
         {"query": "best geo tools 2026", "reason": "tracker_error"},
     ]
+
+
+def test_status_normalizes_separators_case_and_http_error_codes_json_and_csv(tmp_path: Path) -> None:
+    rows = [
+        {"query": "q-space", "cited": False, "status": "timed out"},
+        {"query": "q-hyphen", "cited": False, "status": "timed-out"},
+        {"query": "q-upper", "cited": False, "status": "TIMED OUT"},
+        {"query": "q-504", "cited": False, "status": 504},
+        {"query": "q-429-str", "cited": False, "status": "429"},
+        {"query": "q-400", "cited": False, "status": 400},
+        {"query": "q-200", "cited": False, "status": 200},
+        {"query": "q-200-str", "cited": False, "status": "200"},
+    ]
+    loaded = gaps.load_gaps(_write(tmp_path, "g.json", rows))
+    assert [g.query for g in loaded.gaps] == ["q-200", "q-200-str"]
+    assert loaded.skipped == [
+        {"query": "q-space", "reason": "tracker_error"},
+        {"query": "q-hyphen", "reason": "tracker_error"},
+        {"query": "q-upper", "reason": "tracker_error"},
+        {"query": "q-504", "reason": "tracker_error"},
+        {"query": "q-429-str", "reason": "tracker_error"},
+        {"query": "q-400", "reason": "tracker_error"},
+    ]
+
+    csv_text = (
+        "query,cited,status\n"
+        "q-space,false,timed out\n"
+        "q-hyphen,false,timed-out\n"
+        "q-504,false,504\n"
+        "q-200,false,200\n"
+    )
+    loaded_csv = gaps.load_gaps(_write(tmp_path, "g.csv", csv_text))
+    assert [g.query for g in loaded_csv.gaps] == ["q-200"]
+    assert loaded_csv.skipped == [
+        {"query": "q-space", "reason": "tracker_error"},
+        {"query": "q-hyphen", "reason": "tracker_error"},
+        {"query": "q-504", "reason": "tracker_error"},
+    ]
+
+
+def test_timeout_durations_and_empty_error_collections_are_not_errors(tmp_path: Path) -> None:
+    rows = [
+        {"query": "q-dur-int", "cited": False, "ok": True, "status": "ok", "timeout": 30},
+        {"query": "q-dur-float", "cited": False, "timeout": 15.5},
+        {"query": "q-dur-str", "cited": False, "timeout": "30"},
+        {"query": "q-dur-unit", "cited": False, "timeout": "30s"},
+        {"query": "q-empty-list", "cited": False, "error": []},
+        {"query": "q-empty-dict", "cited": False, "error": {}},
+        {"query": "q-false-flags", "cited": False, "error": "no", "timeout": "0", "timed_out": "false"},
+        {"query": "q-err-list", "cited": False, "error": ["timeout"]},
+        {"query": "q-timeout-yes", "cited": False, "timeout": "yes"},
+        {"query": "q-timeout-1", "cited": False, "timeout": 1},
+        {"query": "q-timedout-1", "cited": False, "timed_out": "1"},
+        {"query": "q-timedout-true", "cited": False, "timed_out": "true"},
+    ]
+    loaded = gaps.load_gaps(_write(tmp_path, "g.json", rows))
+    assert [g.query for g in loaded.gaps] == [
+        "q-dur-int",
+        "q-dur-float",
+        "q-dur-str",
+        "q-dur-unit",
+        "q-empty-list",
+        "q-empty-dict",
+        "q-false-flags",
+    ]
+    assert loaded.skipped == [
+        {"query": "q-err-list", "reason": "tracker_error"},
+        {"query": "q-timeout-yes", "reason": "tracker_error"},
+        {"query": "q-timeout-1", "reason": "tracker_error"},
+        {"query": "q-timedout-1", "reason": "tracker_error"},
+        {"query": "q-timedout-true", "reason": "tracker_error"},
+    ]
+
+
+def test_geo_optimizer_skill_allows_entries_missing_domain_cited_key(tmp_path: Path) -> None:
+    payload = {
+        "brand": "Demo",
+        "domain": "demo.dev",
+        "entries": [
+            {"query": "open source AEO tools", "domain_cited": False, "cited_sources": ["https://rival.com/x"]},
+            {"query": "best geo tools 2026", "error": "timeout"},
+            {"query": "llms txt guide"},
+        ],
+    }
+    loaded = gaps.load_gaps(_write(tmp_path, "g.json", payload))
+    assert loaded.format == "geo-optimizer-skill"
+    assert [g.query for g in loaded.gaps] == ["open source AEO tools"]
+    assert loaded.skipped == [
+        {"query": "best geo tools 2026", "reason": "tracker_error"},
+        {"query": "llms txt guide", "reason": "missing_cited"},
+    ]
