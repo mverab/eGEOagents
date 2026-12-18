@@ -16,7 +16,8 @@ import re
 import shlex
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from . import workspace
 
@@ -28,7 +29,24 @@ OWNER_KINDS = {"escalate_uncited", "escalate_absent", "propose_page_owner", "pro
 # escalate_uncited: how many consecutive AI Overview observations must leave the target out,
 # and how many competing domains the proposal lists.
 UNCITED_MIN_OBSERVATIONS = 3
+# escalate_uncited / escalate_absent verification: minimum consecutive trailing
+# positive observations of the intervened page URL after the anchor. Two passes
+# fit inside the 14-day grading window at weekly cadence while rejecting
+# single-pass blips or gains followed by negative observations.
+VERIFIED_MIN_OBSERVATIONS = 2
 CITED_INSTEAD_LIMIT = 5
+_TRACKING_QUERY_PARAMS = {
+    "dclid",
+    "fbclid",
+    "gbraid",
+    "gclid",
+    "mc_cid",
+    "mc_eid",
+    "msclkid",
+    "srsltid",
+    "wbraid",
+    "yclid",
+}
 GRADE_KIND = "grade_outcome"
 MARK_KINDS = {"applied": "mark_applied", "withdrawn": "mark_withdrawn"}
 # Grades that end a proposal before its last window.
@@ -143,6 +161,7 @@ def ledger_state(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             elif state["applied_ts"] is None:
                 state["status"] = "applied"
                 state["applied_ts"] = _parse_ts(row.get("ts"))
+                state["target_urls"] = list(row.get("target_urls") or [])
                 # Grades recorded before the application measured the untouched page.
                 state["pre_application_grades"] = state["grades"]
                 state["grades"] = {}
@@ -428,6 +447,103 @@ def rank_action(home: Path, project: Dict[str, Any], now: Optional[datetime] = N
     return _action(kind="no_op", reason="no deterministic action", next_gate="none")
 
 
+def _normalize_url(url: str) -> str:
+    """Canonical page identity for matching cited/ranked URLs against project pages."""
+    text = str(url or "").strip()
+    if not text:
+        return ""
+    try:
+        parts = urlparse(text)
+        port = parts.port
+    except ValueError:
+        return ""
+    host = (parts.hostname or "").lower().rstrip(".")
+    if host.startswith("www."):
+        host = host[4:]
+    if not host:
+        return ""
+    scheme = (parts.scheme or "").lower()
+    default_port = (scheme == "http" and port == 80) or (scheme == "https" and port == 443)
+    host_part = f"[{host}]" if ":" in host else host
+    netloc = host_part if port is None or default_port else f"{host_part}:{port}"
+    query = urlencode(
+        sorted(
+            (k, v)
+            for k, v in parse_qsl(parts.query, keep_blank_values=True)
+            if k.lower() not in _TRACKING_QUERY_PARAMS and not k.lower().startswith("utm_")
+        )
+    )
+    path = parts.path.rstrip("/") or "/"
+    return urlunparse(("https", netloc, path, parts.params, query, ""))
+
+
+def _project_target_urls(project: Dict[str, Any], row: Dict[str, Any]) -> List[str]:
+    pages = {p["id"]: p for p in project.get("pages", []) if p.get("id")}
+    page_ids = list(row.get("page_ids") or [])
+    if not page_ids:
+        query_ids = set(row.get("query_ids") or [])
+        for query in project.get("queries", []):
+            if query.get("id") in query_ids:
+                page_ids.extend(query.get("target_pages") or [])
+    urls: List[str] = []
+    for pid in page_ids:
+        page = pages.get(pid)
+        if page and page.get("url"):
+            norm = _normalize_url(str(page["url"]))
+            if norm and norm not in urls:
+                urls.append(norm)
+    return urls
+
+
+def _target_urls(row: Dict[str, Any]) -> set[str]:
+    return {norm for url in (row.get("target_urls") or []) if (norm := _normalize_url(str(url)))}
+
+
+def _overview_matched_target_urls(record: Dict[str, Any], target_urls: set[str]) -> set[str]:
+    if not target_urls or not record.get("available"):
+        return set()
+    return {
+        norm
+        for c in (record.get("citations") or [])
+        if (norm := _normalize_url(str((c or {}).get("url") or ""))) in target_urls
+    }
+
+
+def _serp_matched_target_urls(record: Dict[str, Any], target_urls: set[str]) -> set[str]:
+    if not target_urls:
+        return set()
+    return {
+        norm
+        for item in (record.get("results") or [])
+        if (norm := _normalize_url(str((item or {}).get("url") or ""))) in target_urls
+    }
+
+
+def _persisted_target_url(
+    observations: List[Dict[str, Any]],
+    target_urls: set[str],
+    matched_urls: Callable[[Dict[str, Any], set[str]], set[str]],
+) -> bool:
+    if not target_urls:
+        return False
+    by_ts: Dict[datetime, set[str]] = {}
+    for obs in observations:
+        ts = _parse_ts(obs.get("ts"))
+        if ts is None:
+            continue
+        hits = matched_urls(obs, target_urls)
+        by_ts[ts] = hits if ts not in by_ts else (by_ts[ts] & hits)
+    ordered = [by_ts[ts] for ts in sorted(by_ts)]
+    if len(ordered) < VERIFIED_MIN_OBSERVATIONS:
+        return False
+    common = set(ordered[-VERIFIED_MIN_OBSERVATIONS])
+    for hits in ordered[-VERIFIED_MIN_OBSERVATIONS + 1 :]:
+        common &= hits
+        if not common:
+            return False
+    return bool(common)
+
+
 def _grade_row(home: Path, project: Dict[str, Any], row: Dict[str, Any]) -> Tuple[Optional[str], List[str]]:
     """Grade one folded proposal from observations after its anchor.
 
@@ -443,10 +559,12 @@ def _grade_row(home: Path, project: Dict[str, Any], row: Dict[str, Any]) -> Tupl
 
     def _after(stream: Path) -> List[Dict[str, Any]]:
         found = [r for r in read_jsonl(stream) if (_parse_ts(r.get("ts")) or anchor) > anchor]
+        found.sort(key=lambda r: _parse_ts(r.get("ts")) or anchor)
         if found:
             evidence.append(str(stream.relative_to(home)) if stream.is_relative_to(home) else str(stream))
         return found
 
+    target_urls = _target_urls(row)
     if kind == "escalate_uncited":
         query_ids = set(row.get("query_ids") or [])
         shown_later = False
@@ -457,9 +575,13 @@ def _grade_row(home: Path, project: Dict[str, Any], row: Dict[str, Any]) -> Tupl
             if not after:
                 continue
             later = True
-            if any(r.get("available") and r.get("target_cited") for r in after):
-                return ("verified" if applied else "resolved_unattributed"), evidence
-            shown_later = shown_later or any(r.get("available") for r in after)
+            shown = [r for r in after if r.get("available")]
+            if applied:
+                if _persisted_target_url(shown, target_urls, _overview_matched_target_urls):
+                    return "verified", evidence
+            elif any(r.get("target_cited") for r in shown):
+                return "resolved_unattributed", evidence
+            shown_later = shown_later or bool(shown)
         if not later:
             return None, evidence
         # Every later pass showed no AI Overview at all: citation could not be observed.
@@ -473,8 +595,11 @@ def _grade_row(home: Path, project: Dict[str, Any], row: Dict[str, Any]) -> Tupl
             if not after:
                 continue
             later = True
-            if any(r.get("target_position") is not None for r in after):
-                return ("verified" if applied else "resolved_unattributed"), evidence
+            if applied:
+                if _persisted_target_url(after, target_urls, _serp_matched_target_urls):
+                    return "verified", evidence
+            elif any(r.get("target_position") is not None for r in after):
+                return "resolved_unattributed", evidence
         return ("unchanged" if later else None), evidence
     if kind == "propose_schema":
         pages = {p["id"]: p for p in project.get("pages", [])}
@@ -688,6 +813,14 @@ def mark_row(
         if state["created"] and at < state["created"]:
             raise LedgerError("--at is earlier than the proposal itself")
         when = at
+    target_urls: List[str] = []
+    if status == "applied":
+        try:
+            project = workspace.load_project_config(home)
+        except (workspace.ProjectConfigError, OSError):
+            project = None
+        if project is not None:
+            target_urls = _project_target_urls(project, state)
     row = {
         "v": SCHEMA_VERSION,
         "id": f"{now.strftime('%Y-%m-%dT%H:%MZ')}-mark-{status}-{_slug(ledger_id)}",
@@ -704,6 +837,8 @@ def mark_row(
         "next_gate": "none",
         "auto_apply": False,
     }
+    if target_urls:
+        row["target_urls"] = target_urls
     append_jsonl(ledger_path(home), row)
     line = workspace.append_log("egeo-core", "mark", f"{ledger_id} marked {status} by owner, outcome=success", home=home)
     return {"ledger_row": row, "written": [str(LEDGER_REL), "LOG.md"], "log": line}

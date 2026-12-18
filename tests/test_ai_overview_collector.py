@@ -50,6 +50,58 @@ def test_citation_key_ignores_tracking_params_and_trailing_slash() -> None:
     assert left == "https://energysage.com/solar"
 
 
+def test_citation_key_matches_decide_url_identity_and_preserves_distinct_citations() -> None:
+    from egeo import decide
+
+    distinct_pairs = [
+        ("https://example.com/a?ref=456", "https://example.com/a?ref=123"),
+        ("https://example.com:8443/a", "https://example.com/a"),
+        ("https://example.com/a;sku=456", "https://example.com/a;sku=123"),
+        ("https://example.com/a;sku=123", "https://example.com/a"),
+    ]
+    for first, second in distinct_pairs:
+        assert ai_overview._citation_key(first) == decide._normalize_url(first)
+        assert ai_overview._citation_key(second) == decide._normalize_url(second)
+        assert ai_overview._citation_key(first) != ai_overview._citation_key(second)
+
+    payload = {
+        "code": "ok",
+        "data": {
+            "result": {
+                "content": {
+                    "search_parameters": {"feature_available": True},
+                    "results": [
+                        {
+                            "text": "Summary",
+                            "links": [
+                                {"title": "Other ref", "url": "https://example.com/a?ref=456"},
+                                {"title": "Target ref", "url": "https://example.com/a?ref=123"},
+                                {"title": "Alt port", "url": "https://example.com:8443/a"},
+                                {"title": "Default port", "url": "https://example.com/a"},
+                                {"title": "SKU 1", "url": "https://example.com/a;sku=1"},
+                                {"title": "SKU 2", "url": "https://example.com/a;sku=2"},
+                            ],
+                        }
+                    ],
+                }
+            }
+        },
+    }
+    record = ai_overview.parse_ai_overview_response(payload, "q", "example.com")
+    urls = [c["url"] for c in record["citations"]]
+    assert urls == [
+        "https://example.com/a?ref=456",
+        "https://example.com/a?ref=123",
+        "https://example.com:8443/a",
+        "https://example.com/a",
+        "https://example.com/a;sku=1",
+        "https://example.com/a;sku=2",
+    ]
+    # Target /a?ref=123 survives deduplication and matches decide verification.
+    target = {decide._normalize_url("https://example.com/a?ref=123")}
+    assert decide._overview_matched_target_urls(record, target) == target
+
+
 def test_parse_merges_and_dedupes_citations() -> None:
     record = ai_overview.parse_ai_overview_response(
         _fixture("ai_overview_goanyapi_response.json"),

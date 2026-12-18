@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import re
 import shlex
 from dataclasses import dataclass, field
@@ -31,7 +32,10 @@ _FORMAT_HELP = (
     "(`geo citations --format json`: an object with `entries[]` holding `query` and `domain_cited`) "
     "or a generic gaps file (JSON array or CSV with `query` and `cited` fields, optional `sources`)."
 )
-_FALSE = {"false", "0", "no", "n", ""}
+_TRUE = {"true", "1", "yes", "y"}
+_FALSE = {"false", "0", "no", "n"}
+_NULLISH = {"", "none", "null", "false", "0", "no", "n"}
+_ERROR_STATUSES = {"error", "failed", "fail", "timeout", "timed_out"}
 
 
 class GapsFormatError(ValueError):
@@ -80,12 +84,72 @@ def normalize_query(text: str) -> str:
     return re.sub(r"[\s?!.,;:¿¡]+$", "", text)
 
 
-def _is_cited(value: Any) -> bool:
+def _parse_cited(value: Any) -> Optional[bool]:
+    if value is None:
+        return None
     if isinstance(value, bool):
         return value
     if isinstance(value, (int, float)):
-        return value != 0
-    return str(value).strip().lower() not in _FALSE
+        return None if value != value else value != 0
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in _FALSE:
+            return False
+        if text in _TRUE:
+            return True
+    return None
+
+
+def _parse_number(text: str) -> Optional[float]:
+    try:
+        num = float(text)
+    except ValueError:
+        return None
+    return num if math.isfinite(num) else None
+
+
+def _has_error_value(value: Any, *, numeric_is_duration: bool = False) -> bool:
+    if value is None or isinstance(value, bool):
+        return bool(value)
+    if isinstance(value, (int, float)):
+        return False if numeric_is_duration else (value == value and value != 0)
+    if isinstance(value, (list, tuple, set, dict)):
+        return len(value) > 0
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text in _NULLISH:
+            return False
+        num = _parse_number(text)
+        if num is not None:
+            return False if numeric_is_duration else num != 0
+        return True
+    return bool(value)
+
+
+def _is_error_status(value: Any) -> bool:
+    if value is None or isinstance(value, bool):
+        return False
+    if isinstance(value, (int, float)):
+        return 400 <= value <= 599
+    text = str(value).strip()
+    if not text:
+        return False
+    if text.isdigit():
+        return 400 <= int(text) <= 599
+    norm = re.sub(r"[\s_-]+", "_", text.lower()).strip("_")
+    return norm in _ERROR_STATUSES
+
+
+def _has_tracker_error(row: Dict[str, Any]) -> bool:
+    if _has_error_value(row.get("error")) or _has_error_value(row.get("timed_out")):
+        return True
+    if _has_error_value(row.get("timeout"), numeric_is_duration=True):
+        return True
+    if _is_error_status(row.get("status")):
+        return True
+    if "ok" in row and _parse_cited(row.get("ok")) is False:
+        return True
+    return False
 
 
 def _sources(value: Any) -> List[str]:
@@ -95,12 +159,26 @@ def _sources(value: Any) -> List[str]:
 
 
 def _generic_rows(rows: List[Dict[str, Any]]) -> GapsInput:
-    found = [
-        Gap(query=str(row["query"]), sources=_sources(row.get("sources")))
-        for row in rows
-        if str(row.get("query") or "").strip() and not _is_cited(row.get("cited", False))
-    ]
-    return GapsInput(format=GENERIC, gaps=found, skipped=[])
+    found: List[Gap] = []
+    skipped: List[Dict[str, str]] = []
+    for row in rows:
+        query = str(row.get("query") or "")
+        if not query.strip():
+            continue
+        if _has_tracker_error(row):
+            skipped.append({"query": query, "reason": "tracker_error"})
+            continue
+        raw_cited = row.get("cited")
+        if "cited" not in row or raw_cited is None or (isinstance(raw_cited, str) and not raw_cited.strip()):
+            skipped.append({"query": query, "reason": "missing_cited"})
+            continue
+        cited = _parse_cited(raw_cited)
+        if cited is None:
+            skipped.append({"query": query, "reason": "invalid_cited"})
+            continue
+        if cited is False:
+            found.append(Gap(query=query, sources=_sources(row.get("sources"))))
+    return GapsInput(format=GENERIC, gaps=found, skipped=skipped)
 
 
 def load_gaps(path: Path) -> GapsInput:
@@ -117,20 +195,37 @@ def load_gaps(path: Path) -> GapsInput:
     except json.JSONDecodeError as exc:
         raise GapsFormatError(f"{_FORMAT_HELP} ({exc})") from exc
 
-    if isinstance(data, dict) and isinstance(data.get("entries"), list) and all(
-        isinstance(e, dict) and "query" in e and "domain_cited" in e for e in data["entries"]
-    ):
-        found: List[Gap] = []
-        skipped: List[Dict[str, str]] = []
-        for entry in data["entries"]:
-            if entry.get("error"):
-                skipped.append({"query": str(entry["query"]), "reason": "tracker_error"})
-            elif not entry.get("domain_cited"):
-                found.append(Gap(query=str(entry["query"]), sources=_sources(entry.get("cited_sources"))))
-        return GapsInput(
-            format=GEO_OPTIMIZER_SKILL, gaps=found, skipped=skipped,
-            domain=str(data.get("domain") or ""), brand=str(data.get("brand") or ""),
+    if isinstance(data, dict) and isinstance(data.get("entries"), list):
+        entries = data["entries"]
+        has_skill_evidence = (
+            any(isinstance(e, dict) and "domain_cited" in e for e in entries)
+            or bool(data.get("domain") or data.get("brand"))
+            or isinstance(data.get("checked"), bool)
         )
+        if has_skill_evidence and all(isinstance(e, dict) and "query" in e for e in entries):
+            found: List[Gap] = []
+            skipped: List[Dict[str, str]] = []
+            for entry in entries:
+                query = str(entry.get("query") or "")
+                if not query.strip():
+                    continue
+                if _has_tracker_error(entry):
+                    skipped.append({"query": query, "reason": "tracker_error"})
+                    continue
+                raw_cited = entry.get("domain_cited")
+                if "domain_cited" not in entry or raw_cited is None or (isinstance(raw_cited, str) and not raw_cited.strip()):
+                    skipped.append({"query": query, "reason": "missing_cited"})
+                    continue
+                cited = _parse_cited(raw_cited)
+                if cited is None:
+                    skipped.append({"query": query, "reason": "invalid_cited"})
+                    continue
+                if cited is False:
+                    found.append(Gap(query=query, sources=_sources(entry.get("cited_sources"))))
+            return GapsInput(
+                format=GEO_OPTIMIZER_SKILL, gaps=found, skipped=skipped,
+                domain=str(data.get("domain") or ""), brand=str(data.get("brand") or ""),
+            )
     if isinstance(data, list) and data and all(isinstance(r, dict) and "query" in r for r in data):
         return _generic_rows(data)
     raise GapsFormatError(_FORMAT_HELP)
@@ -427,7 +522,8 @@ def run_section_fixes(plan, *, out_dir, jev_client, rewrite_fn, fetch_fn, exclud
 
 
 def describe_plan(plan: FixPlan) -> str:
-    lines = [f"Input format: {plan.input.format} — {len(plan.input.gaps)} gap(s)"]
+    skipped_note = f", {len(plan.skipped)} skipped" if plan.skipped else ""
+    lines = [f"Input format: {plan.input.format} — {len(plan.input.gaps)} gap(s){skipped_note}"]
     for page in plan.pages:
         extra = f" (+{len(page.other_gaps)} more: {', '.join(page.other_gaps)})" if page.other_gaps else ""
         lines.append(f"  optimize {page.page_id} ← {page.source} for \"{page.query}\"{extra}")

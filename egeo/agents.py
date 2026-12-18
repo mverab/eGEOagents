@@ -253,6 +253,15 @@ CONTENT_TYPES = ("product", "article")
 _PROMPT_STEM = {"product": "rewriter", "article": "rewriter_article"}
 
 
+def _query_suffix(query: str) -> str:
+    """Target-query guidance appended to the rewriter prompt when a query is supplied."""
+    return (
+        f"Target query: {query}\n"
+        "Align the opening and emphasis to answer this target query directly, "
+        "using only facts already in the original text."
+    )
+
+
 def _repair_suffix(previous: str, violations: Sequence[str]) -> str:
     """Instruction appended to the rewriter prompt for the single repair attempt."""
     listed = "\n".join(f"- {v}" for v in violations)
@@ -303,11 +312,20 @@ class Rewriter:
         title: str,
         description: str,
         *,
+        query: Optional[str] = None,
         previous: Optional[str] = None,
         violations: Sequence[str] = (),
     ) -> RewriteResult:
         """Rewrite ``description``. With ``previous`` and ``violations`` it is a repair attempt."""
-        suffix = _repair_suffix(previous, violations) if previous is not None and violations else ""
+        parts: List[str] = []
+        clean_query = (query or "").strip()
+        if clean_query:
+            parts.append(_query_suffix(clean_query))
+        if previous is not None and violations:
+            parts.append(_repair_suffix(previous, violations))
+        elif parts:
+            parts.append("Return ONLY JSON.")
+        suffix = "\n\n".join(parts)
         rewritten = geo_eval._rewrite_description(
             suffix=suffix,
             client=self._client,
