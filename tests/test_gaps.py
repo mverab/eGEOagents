@@ -251,3 +251,93 @@ def test_query_with_one_sourceless_page_still_plans_the_other(tmp_path: Path, pr
     plan = _plan(tmp_path, project, [{"query": "open source AEO tools", "cited": False}])
     assert [p.page_id for p in plan.pages] == ["compare"]
     assert plan.unmatched == []
+
+
+# --- reliability: missing cited and failed measurements ---------------------- #
+
+def test_generic_missing_or_empty_cited_is_skipped_not_rewritten(tmp_path: Path, project: Path) -> None:
+    rows = [
+        {"query": "open source AEO tools"},
+        {"query": "best geo tools 2026", "cited": None},
+        {"query": "llms txt guide", "cited": ""},
+        {"query": "geo without page", "cited": "unknown"},
+    ]
+    loaded = gaps.load_gaps(_write(tmp_path, "g.json", rows))
+    assert loaded.format == "generic"
+    assert loaded.gaps == []
+    assert loaded.skipped == [
+        {"query": "open source AEO tools", "reason": "missing_cited"},
+        {"query": "best geo tools 2026", "reason": "missing_cited"},
+        {"query": "llms txt guide", "reason": "missing_cited"},
+        {"query": "geo without page", "reason": "invalid_cited"},
+    ]
+    plan = gaps.plan_fixes(loaded, gaps.load_project_file(project), project.parent)
+    assert plan.pages == []
+    assert len(plan.skipped) == 4
+    described = gaps.describe_plan(plan)
+    assert "4 skipped" in described
+    assert 'skipped "open source AEO tools": missing_cited' in described
+
+
+def test_generic_error_or_timeout_with_cited_false_is_skipped(tmp_path: Path, project: Path) -> None:
+    rows = [
+        {"query": "open source AEO tools", "cited": False, "error": "timeout"},
+        {"query": "best geo tools 2026", "cited": False, "timeout": True},
+        {"query": "q-timed-out", "cited": False, "timed_out": True},
+        {"query": "q-status-timeout", "cited": False, "status": "timeout"},
+        {"query": "q-status-error", "cited": False, "status": "error"},
+        {"query": "q-ok-false", "cited": False, "ok": False},
+        {
+            "query": "llms txt guide",
+            "cited": False,
+            "error": None,
+            "timeout": False,
+            "status": "ok",
+            "ok": True,
+        },
+    ]
+    loaded = gaps.load_gaps(_write(tmp_path, "g.json", rows))
+    assert [g.query for g in loaded.gaps] == ["llms txt guide"]
+    assert loaded.skipped == [
+        {"query": "open source AEO tools", "reason": "tracker_error"},
+        {"query": "best geo tools 2026", "reason": "tracker_error"},
+        {"query": "q-timed-out", "reason": "tracker_error"},
+        {"query": "q-status-timeout", "reason": "tracker_error"},
+        {"query": "q-status-error", "reason": "tracker_error"},
+        {"query": "q-ok-false", "reason": "tracker_error"},
+    ]
+    plan = gaps.plan_fixes(loaded, gaps.load_project_file(project), project.parent)
+    assert plan.pages == []
+
+
+def test_generic_csv_skips_blank_cited_and_error_rows(tmp_path: Path) -> None:
+    csv_text = (
+        "query,cited,error,sources\n"
+        "open source AEO tools,,,https://rival.com\n"
+        "best geo tools 2026,false,timeout,\n"
+        "llms txt guide,false,,https://rival.com/llms\n"
+    )
+    loaded = gaps.load_gaps(_write(tmp_path, "g.csv", csv_text))
+    assert [g.query for g in loaded.gaps] == ["llms txt guide"]
+    assert loaded.skipped == [
+        {"query": "open source AEO tools", "reason": "missing_cited"},
+        {"query": "best geo tools 2026", "reason": "tracker_error"},
+    ]
+
+
+def test_geo_optimizer_skill_skips_null_domain_cited_and_timeout_status(tmp_path: Path) -> None:
+    payload = {
+        "brand": "Demo",
+        "domain": "demo.dev",
+        "entries": [
+            {"query": "open source AEO tools", "domain_cited": None, "error": None},
+            {"query": "best geo tools 2026", "domain_cited": False, "status": "timeout"},
+            {"query": "llms txt guide", "domain_cited": False, "error": None},
+        ],
+    }
+    loaded = gaps.load_gaps(_write(tmp_path, "g.json", payload))
+    assert [g.query for g in loaded.gaps] == ["llms txt guide"]
+    assert loaded.skipped == [
+        {"query": "open source AEO tools", "reason": "missing_cited"},
+        {"query": "best geo tools 2026", "reason": "tracker_error"},
+    ]

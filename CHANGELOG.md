@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `egeo fix-gaps`: tracker rows missing an explicit `cited`/`domain_cited` value or carrying an error/timeout signal are now skipped and reported in `skipped` instead of being treated as citation gaps and triggering rewrites.
+
 ## [2.5.1] - 2026-12-08
 
 ### Fixed
