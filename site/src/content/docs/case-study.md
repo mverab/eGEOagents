@@ -1,6 +1,6 @@
 ---
 title: We Measured Our Own AI-Search Invisibility
-description: Twenty-two valid Perplexity snapshots across 20 calendar weeks (2026-08-05 to 2026-12-14) on an open-source GEO tool — generic mentions doubled to tripled depending on the window (2.1x by ISO week, 3.0x by run), while own-domain citations did not rise. What moved, what did not, and what we still cannot claim.
+description: Twenty-two valid Perplexity snapshots across 20 calendar weeks (2026-08-05 to 2026-12-14) on an open-source GEO tool — generic mentions doubled to tripled depending on the window (2.1x by ISO week, 3.0x by run), while own-domain citations stayed nearly flat (slightly up by run, down by ISO week). What moved, what did not, and what we still cannot claim.
 head:
   - tag: script
     attrs:
@@ -10,7 +10,7 @@ head:
         "@context": "https://schema.org",
         "@type": "Article",
         "headline": "We Measured Our Own AI-Search Invisibility",
-        "description": "Perplexity measurements of E-GEO from 2026-08-05 to 2026-12-14 (22 valid snapshots across 20 ISO calendar weeks; 1 invalid discarded): generic mentions rose from 7/64 to 21/64 (3.0x) comparing the first 8 vs last 8 valid runs, and from 10/64 to 21/64 (2.1x) keeping the latest valid run per ISO week, while generic egeoagents.com citations did not rise (6/64 to 7/64 by run; 10/64 to 7/64 by ISO week).",
+        "description": "Perplexity measurements of E-GEO from 2026-08-05 to 2026-12-14 (22 valid snapshots across 20 ISO calendar weeks; 1 invalid discarded): generic mentions rose from 7/64 to 21/64 (3.0x) comparing the first 8 vs last 8 valid runs, and from 10/64 to 21/64 (2.1x) keeping the latest valid run per ISO week, while egeoagents.com citations stayed nearly flat — up slightly by run (6/64 to 7/64 generic; 18/80 to 21/80 total) and down by ISO week (10/64 to 7/64 generic; 24/80 to 21/80 total).",
         "url": "https://egeoagents.com/case-study/",
         "datePublished": "2026-08-31",
         "dateModified": "2026-12-18",
@@ -20,7 +20,7 @@ head:
 
 **Last verified: 2026-12-18.** Twenty-two valid snapshots across **20 calendar weeks** from **2026-08-05 to 2026-12-14** (one more, `2026-09-07`, discarded as invalid; two August ISO weeks — `2026-W32` and `2026-W33` — have two valid runs each). Same 10 queries. Same model (`sonar`). Observational, single-engine, mostly weekly (with two double-sampled weeks in August) — this does not prove causality and is not a ranking guarantee.
 
-**The headline after 22 valid snapshots across 20 calendar weeks: generic mentions doubled to tripled depending on the window, while own-domain (`egeoagents.com`) citations did not rise.** Because two August weeks contain two valid runs each, we report both window definitions:
+**The headline after 22 valid snapshots across 20 calendar weeks: generic mentions doubled to tripled depending on the window, while own-domain (`egeoagents.com`) citations stayed nearly flat — up slightly by run (6/64 → 7/64 generic; 18/80 → 21/80 total) and down by ISO week (10/64 → 7/64 generic; 24/80 → 21/80 total).** Because two August weeks contain two valid runs each, we report both window definitions:
 
 - **By execution runs (first 8 valid runs vs last 8 valid runs):** comparing `2026-08-05` to `2026-09-11` (8 runs across **6 ISO weeks**) against `2026-10-26` to `2026-12-14` (8 runs across **8 ISO weeks**), generic (non-branded) mentions tripled (**3.0×**) from **7/64 (10.9%, avg 0.88/8)** to **21/64 (32.8%, avg 2.63/8)**, while generic `egeoagents.com` citations moved from **6/64 (9.4%, avg 0.75/8)** to **7/64 (10.9%, avg 0.88/8)**. Across all 10 queries (branded + generic), total mentions rose from **23/80 (28.8%, avg 2.88/10)** to **37/80 (46.3%, avg 4.63/10)**, while total `egeoagents.com` citations moved from **18/80 (22.5%, avg 2.25/10)** to **21/80 (26.3%, avg 2.63/10)**.
 - **By ISO calendar week (sensitivity check: latest valid run per ISO week):** deduplicating to 20 ISO weeks (`2026-08-09` to `2026-12-14`, dropping `2026-08-05` and `2026-08-10`) and comparing the first 8 ISO weeks (`2026-08-09` to `2026-09-21`) against the last 8 ISO weeks (`2026-10-26` to `2026-12-14`), generic mentions rose **2.1×** from **10/64 (15.6%, avg 1.25/8)** to **21/64 (32.8%, avg 2.63/8)**, while generic `egeoagents.com` citations moved down from **10/64 (15.6%, avg 1.25/8)** to **7/64 (10.9%, avg 0.88/8)**. Across all 10 queries, total mentions rose from **26/80 (32.5%, avg 3.25/10)** to **37/80 (46.3%, avg 4.63/10)**, while total `egeoagents.com` citations moved from **24/80 (30.0%, avg 3.00/10)** to **21/80 (26.3%, avg 2.63/10)**.
@@ -100,7 +100,7 @@ To remove the double-sampling weight in `2026-W32` and `2026-W33`, `--mode iso-w
 | Head query `egeoagents.com` citations | 2/8 | 0/8 | 2/20 |
 | Generic mentions ratio (last / first) | — | 2.1x | — |
 
-Both window definitions agree on the qualitative divergence: generic mentions increased substantially (**3.0×** by run window, **2.1×** by ISO-week window), while direct `egeoagents.com` citations on generic queries did not increase (**6/64 → 7/64** by run; **10/64 → 7/64** by ISO week).
+Both window definitions agree on the qualitative divergence: generic mentions increased substantially (**3.0×** by run window, **2.1×** by ISO-week window), while direct `egeoagents.com` citations stayed nearly flat — up slightly by run (**6/64 → 7/64** generic; **18/80 → 21/80** total) and down by ISO week (**10/64 → 7/64** generic; **24/80 → 21/80** total).
 
 ## Per-query breakdown (last 8 valid runs / ISO weeks)
 
@@ -137,7 +137,7 @@ The head query remained `false` across the first 8 valid runs (`2026-08-05` to `
 ## What we still cannot claim
 
 - **No causal proof.** This is an observational log on a single engine (`sonar`), spanning 22 valid runs across 20 ISO weeks (mostly weekly, with two double-sampled weeks in August). Many things changed across the repo, PyPI, `egeoagents.com`, third-party listings, and Perplexity's own retrieval/ranking over these months; we cannot attribute the rise in generic mentions to any single change.
-- **Mentions are not own-domain citations — and domain co-occurrence is not source attribution.** Even where generic mentions rose from `7/64` to `21/64` by run (`10/64` to `21/64` by ISO week), `egeoagents.com` citations on generic queries did not rise (`6/64 → 7/64` by run; `10/64 → 7/64` by ISO week), and hit **0/8** on the head query in the last 8 snapshots. Although `github.com` co-occurred in `source_domains` on **14/14** un-cited generic mentions in the last 8 snapshots (**17/17** overall), the JSON snapshots do not capture answer text or claim-to-source links and cannot prove which source produced each mention.
+- **Mentions are not own-domain citations — and domain co-occurrence is not source attribution.** Even where generic mentions rose from `7/64` to `21/64` by run (`10/64` to `21/64` by ISO week), `egeoagents.com` citations stayed nearly flat — up slightly by run (`6/64 → 7/64` generic; `18/80 → 21/80` total) and down by ISO week (`10/64 → 7/64` generic; `24/80 → 21/80` total) — and hit **0/8** on the head query in the last 8 snapshots. Although `github.com` co-occurred in `source_domains` on **14/14** un-cited generic mentions in the last 8 snapshots (**17/17** overall), the JSON snapshots do not capture answer text or claim-to-source links and cannot prove which source produced each mention.
 - **Single-run volatility is real.** The `2026-09-21` spike (5/10 mentions, 5/10 `egeoagents.com` citations, head query `true`) **regressed** the very next week (`2026-09-28`: 3/10 mentions, 3/10 citations, head query `false`). The head query still flips week to week (`3/8` in the last 8).
 - **Half the generic query set is still zero.** Four of the 8 generic queries (`best GEO tools 2026`, `how to optimize content for Perplexity`, `GEO tool with MCP server`, `best answer engine optimization tools for developers`) remain at **0/22** valid runs (**0/20** ISO weeks) for both mentions and own-domain citations.
 - arXiv:2511.20867 is a **preprint**, not a peer-reviewed paper. The peer-reviewed GEO anchor is Aggarwal et al., KDD 2024 ([arXiv:2311.09735](https://arxiv.org/abs/2311.09735)).
@@ -165,4 +165,4 @@ The next scheduled snapshot is **2026-12-21**. Across the last 8 valid runs / IS
 
 ---
 
-**In short:** across 22 valid Perplexity snapshots spanning 20 calendar weeks (`2026-08-05` to `2026-12-14`; 1 invalid excluded), generic mentions of E-GEO tripled across run windows (**7/64 → 21/64**, 3.0×) and more than doubled in the one-per-ISO-week sensitivity check (**10/64 → 21/64**, 2.1×), while direct `egeoagents.com` citations on generic queries did not rise (**6/64 → 7/64** by run; **10/64 → 7/64** by ISO week). In all **14/14** generic mentions without an own-domain citation during the last 8 snapshots, `github.com` co-occurred in `source_domains` — though these logs do not prove source attribution. [Install `egeo`](https://pypi.org/project/egeo/) or read the [source](https://github.com/mverab/eGEOagents).
+**In short:** across 22 valid Perplexity snapshots spanning 20 calendar weeks (`2026-08-05` to `2026-12-14`; 1 invalid excluded), generic mentions of E-GEO tripled across run windows (**7/64 → 21/64**, 3.0×) and more than doubled in the one-per-ISO-week sensitivity check (**10/64 → 21/64**, 2.1×), while direct `egeoagents.com` citations stayed nearly flat — up slightly by run (**6/64 → 7/64** generic; **18/80 → 21/80** total) and down by ISO week (**10/64 → 7/64** generic; **24/80 → 21/80** total). In all **14/14** generic mentions without an own-domain citation during the last 8 snapshots, `github.com` co-occurred in `source_domains` — though these logs do not prove source attribution. [Install `egeo`](https://pypi.org/project/egeo/) or read the [source](https://github.com/mverab/eGEOagents).
