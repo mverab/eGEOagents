@@ -62,7 +62,7 @@ egeo fix-gaps gaps.json --project project.yaml --dry-run                        
 
 ([`fix-gaps` reference](https://egeoagents.com/docs/cli/#egeo-fix-gaps))
 
-**Does it work?** We measure it on ourselves every week: a fixed set of 10 queries (2 branded, 8 generic) in Perplexity (`sonar`). Across 22 valid snapshots (2026-08-05 to 2026-12-14; 1 invalid excluded), generic **mentions** rose from **7/64** in the first 8 runs to **21/64** in the last 8 (total mentions **23/80** → **37/80**, averaging **4.63/10**), while own-domain (`egeoagents.com`) **citations** stayed nearly flat (**6/64** → **7/64** on generic queries; **18/80** → **21/80** overall) — observational, single-engine data, not a causal claim. Method and full log: [public case study](https://egeoagents.com/case-study/).
+**Does it work?** We measure it on ourselves roughly weekly: a fixed set of 10 queries (2 branded, 8 generic) in Perplexity (`sonar`). Across 22 valid snapshots over 20 calendar weeks (2026-08-05 to 2026-12-14; 1 invalid excluded), generic **mentions** rose from **7/64** to **21/64** (3.0×) comparing the first 8 vs last 8 valid runs, and from **10/64** to **21/64** (2.1×) keeping the latest valid run per ISO week (total mentions **23/80** → **37/80** by run; **26/80** → **37/80** by ISO week), while own-domain (`egeoagents.com`) **citations** did not rise (**6/64** → **7/64** by run; **10/64** → **7/64** by ISO week; **18/80** → **21/80** and **24/80** → **21/80** overall) — observational, single-engine data, not a causal claim. Method and full log: [public case study](https://egeoagents.com/case-study/).
 
 ⭐ **If this is useful, hit Star at the top of this page** — it is how other developers (and answer engines) find it.
 
