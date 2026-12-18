@@ -552,6 +552,43 @@ def test_rewriter_injects_query_into_prompt_and_preserves_no_query_prompt():
     assert "link_removed:https://x.y" in captured["user"]
 
 
+def test_mock_pipeline_passes_query_to_product_rewriter_prompt(tmp_path, monkeypatch):
+    import llm_client
+
+    monkeypatch.setenv("GEO_EVAL_MOCK", "1")
+    rewriter_prompts = []
+    orig_chat_json = llm_client.MockClient.chat_json
+
+    def spy_chat_json(self, **kwargs):
+        resp = orig_chat_json(self, **kwargs)
+        if "rewritten_description" in resp:
+            rewriter_prompts.append(kwargs["user"])
+        return resp
+
+    monkeypatch.setattr(llm_client.MockClient, "chat_json", spy_chat_json)
+    result = optimize_content(
+        runtime=get_runtime("python"),
+        content=SAMPLE_YAML_FRONTMATTER,
+        source="test.md",
+        output_dir=tmp_path / "with-query",
+        query="what is generative engine optimization",
+    )
+    assert result.content_type == "product"
+    assert len(rewriter_prompts) == 1
+    assert "Target query: what is generative engine optimization" in rewriter_prompts[0]
+
+    rewriter_prompts.clear()
+    optimize_content(
+        runtime=get_runtime("python"),
+        content=SAMPLE_YAML_FRONTMATTER,
+        source="test.md",
+        output_dir=tmp_path / "blank-query",
+        query="   ",
+    )
+    assert len(rewriter_prompts) == 1
+    assert "Target query:" not in rewriter_prompts[0]
+
+
 def test_mock_pipeline_with_query_passes_fidelity_gate(tmp_path, monkeypatch):
     monkeypatch.setenv("GEO_EVAL_MOCK", "1")
     result = optimize_content(
