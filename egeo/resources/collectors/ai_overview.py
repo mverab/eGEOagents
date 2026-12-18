@@ -44,13 +44,13 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+from urllib.parse import urlparse
 
 if __package__ in (None, ""):  # executed as a script
     sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import _common as common  # noqa: E402
-from egeo import workspace  # noqa: E402
+from egeo import decide, workspace  # noqa: E402
 
 SCHEMA_VERSION = 1
 COLLECTOR = "ai_overview"
@@ -59,18 +59,6 @@ API_URL = "https://api.goanyapi.com/api/v1/google-ai-overview"
 API_KEY_ENV = "GOANYAPI_API_KEY"
 MAX_CITATIONS = 20
 MIN_SECONDS_BETWEEN_QUERIES = 1.0
-
-# Query parameters that only carry attribution; they must not split one cited
-# page into two citation slots.
-TRACKING_QUERY_PARAMS = {
-    "fbclid",
-    "gclid",
-    "msclkid",
-    "ref",
-    "referrer",
-    "source",
-    "yclid",
-}
 
 
 def _domain_of(url: str) -> str:
@@ -87,20 +75,8 @@ def _normalize_domain(domain: str) -> str:
 
 
 def _citation_key(url: str) -> str:
-    """Identity of a cited page: scheme, host without ``www.``, path, useful query."""
-    parts = urlparse(url.strip())
-    host = _domain_of(url)
-    if not host:
-        return url.strip()
-    query = urlencode(
-        [
-            (key, value)
-            for key, value in parse_qsl(parts.query, keep_blank_values=True)
-            if key.lower() not in TRACKING_QUERY_PARAMS and not key.lower().startswith("utm_")
-        ]
-    )
-    path = parts.path.rstrip("/") or "/"
-    return urlunparse(("https", host, path, "", query, ""))
+    """Identity of a cited page: matches ``egeo.decide._normalize_url``."""
+    return decide._normalize_url(url) or url.strip()
 
 
 def parse_ai_overview_response(payload: Dict[str, Any], query: str, target_domain: str) -> Dict[str, Any]:
