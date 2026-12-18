@@ -16,7 +16,8 @@ import re
 import shlex
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from . import workspace
 
@@ -28,7 +29,13 @@ OWNER_KINDS = {"escalate_uncited", "escalate_absent", "propose_page_owner", "pro
 # escalate_uncited: how many consecutive AI Overview observations must leave the target out,
 # and how many competing domains the proposal lists.
 UNCITED_MIN_OBSERVATIONS = 3
+# escalate_uncited / escalate_absent verification: minimum consecutive trailing
+# positive observations of the intervened page URL after the anchor. Two passes
+# fit inside the 14-day grading window at weekly cadence while rejecting
+# single-pass blips or gains followed by negative observations.
+VERIFIED_MIN_OBSERVATIONS = 2
 CITED_INSTEAD_LIMIT = 5
+_TRACKING_QUERY_PARAMS = {"fbclid", "gclid", "msclkid", "ref", "referrer", "source", "yclid"}
 GRADE_KIND = "grade_outcome"
 MARK_KINDS = {"applied": "mark_applied", "withdrawn": "mark_withdrawn"}
 # Grades that end a proposal before its last window.
@@ -428,6 +435,76 @@ def rank_action(home: Path, project: Dict[str, Any], now: Optional[datetime] = N
     return _action(kind="no_op", reason="no deterministic action", next_gate="none")
 
 
+def _normalize_url(url: str) -> str:
+    """Canonical page identity for matching cited/ranked URLs against project pages."""
+    text = str(url or "").strip()
+    if not text:
+        return ""
+    try:
+        parts = urlparse(text)
+    except ValueError:
+        return ""
+    host = (parts.hostname or "").lower().rstrip(".")
+    if host.startswith("www."):
+        host = host[4:]
+    if not host:
+        return ""
+    query = urlencode(
+        sorted(
+            (k, v)
+            for k, v in parse_qsl(parts.query, keep_blank_values=True)
+            if k.lower() not in _TRACKING_QUERY_PARAMS and not k.lower().startswith("utm_")
+        )
+    )
+    path = parts.path.rstrip("/") or "/"
+    return urlunparse(("https", host, path, "", query, ""))
+
+
+def _target_urls(project: Dict[str, Any], row: Dict[str, Any]) -> set[str]:
+    pages = {p["id"]: p for p in project.get("pages", []) if p.get("id")}
+    page_ids = list(row.get("page_ids") or [])
+    if not page_ids:
+        query_ids = set(row.get("query_ids") or [])
+        for query in project.get("queries", []):
+            if query.get("id") in query_ids:
+                page_ids.extend(query.get("target_pages") or [])
+    urls: set[str] = set()
+    for pid in page_ids:
+        page = pages.get(pid)
+        if page and page.get("url"):
+            norm = _normalize_url(str(page["url"]))
+            if norm:
+                urls.add(norm)
+    return urls
+
+
+def _overview_cites_target(record: Dict[str, Any], target_urls: set[str]) -> bool:
+    if not record.get("available"):
+        return False
+    if target_urls:
+        return any(
+            _normalize_url(str((c or {}).get("url") or "")) in target_urls
+            for c in (record.get("citations") or [])
+        )
+    return bool(record.get("target_cited"))
+
+
+def _serp_ranks_target(record: Dict[str, Any], target_urls: set[str]) -> bool:
+    if target_urls:
+        return any(
+            _normalize_url(str((item or {}).get("url") or "")) in target_urls
+            for item in (record.get("results") or [])
+        )
+    return record.get("target_position") is not None
+
+
+def _persisted(observations: List[Dict[str, Any]], predicate: Callable[[Dict[str, Any]], bool]) -> bool:
+    return (
+        len(observations) >= VERIFIED_MIN_OBSERVATIONS
+        and all(predicate(obs) for obs in observations[-VERIFIED_MIN_OBSERVATIONS:])
+    )
+
+
 def _grade_row(home: Path, project: Dict[str, Any], row: Dict[str, Any]) -> Tuple[Optional[str], List[str]]:
     """Grade one folded proposal from observations after its anchor.
 
@@ -443,10 +520,12 @@ def _grade_row(home: Path, project: Dict[str, Any], row: Dict[str, Any]) -> Tupl
 
     def _after(stream: Path) -> List[Dict[str, Any]]:
         found = [r for r in read_jsonl(stream) if (_parse_ts(r.get("ts")) or anchor) > anchor]
+        found.sort(key=lambda r: _parse_ts(r.get("ts")) or anchor)
         if found:
             evidence.append(str(stream.relative_to(home)) if stream.is_relative_to(home) else str(stream))
         return found
 
+    target_urls = _target_urls(project, row)
     if kind == "escalate_uncited":
         query_ids = set(row.get("query_ids") or [])
         shown_later = False
@@ -457,9 +536,10 @@ def _grade_row(home: Path, project: Dict[str, Any], row: Dict[str, Any]) -> Tupl
             if not after:
                 continue
             later = True
-            if any(r.get("available") and r.get("target_cited") for r in after):
+            shown = [r for r in after if r.get("available")]
+            if _persisted(shown, lambda r: _overview_cites_target(r, target_urls)):
                 return ("verified" if applied else "resolved_unattributed"), evidence
-            shown_later = shown_later or any(r.get("available") for r in after)
+            shown_later = shown_later or bool(shown)
         if not later:
             return None, evidence
         # Every later pass showed no AI Overview at all: citation could not be observed.
@@ -473,7 +553,7 @@ def _grade_row(home: Path, project: Dict[str, Any], row: Dict[str, Any]) -> Tupl
             if not after:
                 continue
             later = True
-            if any(r.get("target_position") is not None for r in after):
+            if _persisted(after, lambda r: _serp_ranks_target(r, target_urls)):
                 return ("verified" if applied else "resolved_unattributed"), evidence
         return ("unchanged" if later else None), evidence
     if kind == "propose_schema":

@@ -172,10 +172,16 @@ class LedgerLifecycleTests(DecideTests):
     Q = "GEO evaluation harness open source"
     T0 = NOW - timedelta(days=40)
 
-    def _obs(self, position, when: datetime) -> None:
+    TARGET_URL = "https://egeoagents.com/docs/evaluation/"
+
+    def _obs(self, position, when: datetime, *, url: str | None = None) -> None:
+        results = []
+        if position is not None:
+            hit_url = url or self.TARGET_URL
+            results = [{"position": position, "url": hit_url, "domain": "egeoagents.com"}]
         decide.append_jsonl(
             decide._query_stream(self.home, self.Q),
-            {"v": 1, "ts": when.strftime("%Y-%m-%dT%H:%M:%SZ"), "query": self.Q, "target_position": position, "results": []},
+            {"v": 1, "ts": when.strftime("%Y-%m-%dT%H:%M:%SZ"), "query": self.Q, "target_position": position, "results": results},
         )
 
     def _pages_at(self, when: datetime, types=("WebPage",)) -> None:
@@ -230,6 +236,7 @@ class LedgerLifecycleTests(DecideTests):
 
     def test_reappearance_without_application_is_unattributed(self) -> None:
         pid = self._propose()
+        self._obs(4, self._day(8))
         self._obs(4, self._day(9))
         self._pages_at(self._day(9))
         result = self._step(self._day(10.5))
@@ -242,11 +249,36 @@ class LedgerLifecycleTests(DecideTests):
     def test_reappearance_after_application_is_verified(self) -> None:
         pid = self._propose()
         decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._obs(4, self._day(11))
         self._obs(4, self._day(12))
         self._pages_at(self._day(12))
         result = self._step(self._day(12.5))
         self.assertEqual((result["kind"], result["grade"]), ("grade_outcome", "verified"))
         self.assertEqual(self._step(self._day(12.6))["kind"], "no_op")
+
+    def test_serp_other_page_on_same_domain_does_not_verify(self) -> None:
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._obs(2, self._day(11), url="https://egeoagents.com/")
+        self._obs(2, self._day(12), url="https://egeoagents.com/concepts/what-is-llms-txt/")
+        self._pages_at(self._day(12))
+        result = self._step(self._day(12.5))
+        self.assertEqual((result["kind"], result["grade"]), ("grade_outcome", "unchanged"))
+
+    def test_serp_single_or_regressed_appearance_does_not_verify(self) -> None:
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._obs(4, self._day(11))
+        self._pages_at(self._day(12))
+        # Single positive observation is not enough to verify.
+        first = self._step(self._day(12.5))
+        self.assertEqual((first["kind"], first["grade"], first["window"]), ("grade_outcome", "unchanged", 7))
+        # A subsequent negative observation prevents verification at window 14d too.
+        self._obs(4, self._day(17))
+        self._obs(None, self._day(18))
+        self._pages_at(self._day(18))
+        second = self._step(self._day(19.5))
+        self.assertEqual((second["kind"], second["grade"], second["window"]), ("grade_outcome", "unchanged", 14))
 
     def test_windows_count_from_applied_time(self) -> None:
         pid = self._propose()
@@ -419,10 +451,22 @@ class UncitedInAiOverviewTests(unittest.TestCase):
         for page in self.project["pages"]:
             decide.append_jsonl(decide._page_stream(self.home, page["url"]), {"ts": stamp, "jsonld_types": ["WebPage"]})
 
-    def _aio(self, when: datetime, *, available=True, cited=False, domains=("a.com", "b.org")) -> None:
+    TARGET_URL = "https://egeoagents.com/docs/evaluation/"
+
+    def _aio(
+        self,
+        when: datetime,
+        *,
+        available=True,
+        cited=False,
+        cited_url: str | None = None,
+        domains=("a.com", "b.org"),
+    ) -> None:
         citations = [{"position": i, "url": f"https://{d}/x", "domain": d} for i, d in enumerate(domains, 1)]
         if cited:
-            citations.append({"position": len(citations) + 1, "url": "https://egeoagents.com/", "domain": "egeoagents.com"})
+            citations.append(
+                {"position": len(citations) + 1, "url": cited_url or self.TARGET_URL, "domain": "egeoagents.com"}
+            )
         decide.append_jsonl(
             decide._overview_stream(self.home, self.Q),
             {
@@ -505,6 +549,7 @@ class UncitedInAiOverviewTests(unittest.TestCase):
     def test_citation_after_recorded_application_is_verified(self) -> None:
         pid = self._propose()
         decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._aio(self._day(11), cited=True)
         self._aio(self._day(12), cited=True)
         self._fresh(self._day(12))
         graded = self._step(self._day(12.5))
@@ -512,9 +557,53 @@ class UncitedInAiOverviewTests(unittest.TestCase):
 
     def test_citation_without_application_is_unattributed(self) -> None:
         self._propose()
+        self._aio(self._day(8), cited=True)
         self._aio(self._day(9), cited=True)
         self._fresh(self._day(9))
         self.assertEqual(self._step(self._day(10.5))["grade"], "resolved_unattributed")
+
+    def test_other_page_on_same_domain_does_not_verify(self) -> None:
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._aio(self._day(11), cited=True, cited_url="https://egeoagents.com/")
+        self._aio(self._day(12), cited=True, cited_url="https://egeoagents.com/concepts/what-is-llms-txt/")
+        self._fresh(self._day(12))
+        graded = self._step(self._day(12.5))
+        self.assertEqual((graded["kind"], graded["grade"], graded["window"]), ("grade_outcome", "unchanged", 7))
+
+    def test_single_positive_citation_does_not_verify_until_persistent(self) -> None:
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._aio(self._day(11), cited=True)
+        self._fresh(self._day(11))
+        first = self._step(self._day(12.5))
+        self.assertEqual((first["kind"], first["grade"], first["window"]), ("grade_outcome", "unchanged", 7))
+        state = decide.ledger_state(decide.load_ledger(self.home))[0]
+        self.assertFalse(state["closed"])
+        # Second positive observation makes it persistent at window 14d.
+        self._aio(self._day(18), cited=True)
+        self._fresh(self._day(18))
+        second = self._step(self._day(19.5))
+        self.assertEqual((second["kind"], second["grade"], second["window"]), ("grade_outcome", "verified", 14))
+
+    def test_positive_citations_followed_by_negative_do_not_verify(self) -> None:
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._aio(self._day(9), cited=True)
+        self._aio(self._day(10), cited=True)
+        self._aio(self._day(11), cited=False)
+        self._fresh(self._day(11))
+        graded = self._step(self._day(12.5))
+        self.assertEqual((graded["kind"], graded["grade"], graded["window"]), ("grade_outcome", "unchanged", 7))
+
+    def test_url_normalization_matches_intervened_page(self) -> None:
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._aio(self._day(11), cited=True, cited_url="https://www.egeoagents.com/docs/evaluation?utm_source=google#top")
+        self._aio(self._day(12), cited=True, cited_url="http://egeoagents.com/docs/evaluation")
+        self._fresh(self._day(12))
+        graded = self._step(self._day(12.5))
+        self.assertEqual((graded["kind"], graded["grade"], graded["window"]), ("grade_outcome", "verified", 7))
 
     def test_still_uncited_is_unchanged(self) -> None:
         self._propose()
