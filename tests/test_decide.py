@@ -8,6 +8,8 @@ import unittest
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+import yaml
+
 from egeo import decide, workspace
 
 
@@ -236,7 +238,6 @@ class LedgerLifecycleTests(DecideTests):
 
     def test_reappearance_without_application_is_unattributed(self) -> None:
         pid = self._propose()
-        self._obs(4, self._day(8))
         self._obs(4, self._day(9))
         self._pages_at(self._day(9))
         result = self._step(self._day(10.5))
@@ -279,6 +280,113 @@ class LedgerLifecycleTests(DecideTests):
         self._pages_at(self._day(18))
         second = self._step(self._day(19.5))
         self.assertEqual((second["kind"], second["grade"], second["window"]), ("grade_outcome", "unchanged", 14))
+
+    def test_serp_negative_then_positive_requires_consecutive_positives(self) -> None:
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._obs(None, self._day(10))
+        self._obs(4, self._day(11))
+        self._pages_at(self._day(11))
+        first = self._step(self._day(12.5))
+        self.assertEqual((first["kind"], first["grade"], first["window"]), ("grade_outcome", "unchanged", 7))
+        self._obs(4, self._day(18))
+        self._pages_at(self._day(18))
+        second = self._step(self._day(19.5))
+        self.assertEqual((second["kind"], second["grade"], second["window"]), ("grade_outcome", "verified", 14))
+
+    def _save_project(self) -> None:
+        (self.home / workspace.PROJECT_CONFIG_NAME).write_text(
+            yaml.safe_dump(self.project, sort_keys=False), encoding="utf-8"
+        )
+
+    def test_serp_two_different_target_pages_do_not_satisfy_persistence(self) -> None:
+        for query in self.project["queries"]:
+            if query["text"] == self.Q:
+                query["target_pages"] = ["docs-evaluation", "home"]
+        self._save_project()
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._obs(3, self._day(11), url="https://egeoagents.com/docs/evaluation/")
+        self._obs(2, self._day(12), url="https://egeoagents.com/")
+        self._pages_at(self._day(12))
+        first = self._step(self._day(12.5))
+        self.assertEqual((first["kind"], first["grade"], first["window"]), ("grade_outcome", "unchanged", 7))
+        self._obs(2, self._day(18), url="https://egeoagents.com/")
+        self._pages_at(self._day(18))
+        second = self._step(self._day(19.5))
+        self.assertEqual((second["kind"], second["grade"], second["window"]), ("grade_outcome", "verified", 14))
+
+    def test_serp_duplicate_observation_does_not_satisfy_persistence(self) -> None:
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._obs(4, self._day(11))
+        self._obs(4, self._day(11))  # exact duplicate line / timestamp
+        self._pages_at(self._day(11))
+        first = self._step(self._day(12.5))
+        self.assertEqual((first["kind"], first["grade"], first["window"]), ("grade_outcome", "unchanged", 7))
+        self._obs(4, self._day(18))
+        self._pages_at(self._day(18))
+        second = self._step(self._day(19.5))
+        self.assertEqual((second["kind"], second["grade"], second["window"]), ("grade_outcome", "verified", 14))
+
+    def test_serp_unidentifiable_target_url_never_verifies(self) -> None:
+        # Query with target_pages: [] cannot verify from another page on the domain.
+        for query in self.project["queries"]:
+            if query["text"] == self.Q:
+                query["target_pages"] = []
+        self._save_project()
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._obs(2, self._day(11), url="https://egeoagents.com/")
+        self._obs(2, self._day(12), url="https://egeoagents.com/")
+        self._pages_at(self._day(12))
+        graded = self._step(self._day(12.5))
+        self.assertEqual((graded["kind"], graded["grade"]), ("grade_outcome", "unchanged"))
+
+    def test_serp_legacy_applied_with_deleted_page_never_verifies(self) -> None:
+        pid = self._propose()
+        # Legacy mark_applied event without target_urls field.
+        decide.append_jsonl(
+            decide.ledger_path(self.home),
+            {
+                "v": 1,
+                "id": "legacy-mark-applied",
+                "ts": self._day(5).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "project_id": self.project["project"]["id"],
+                "kind": "mark_applied",
+                "status": "applied",
+                "target_id": pid,
+                "query_ids": ["generic-geo-evaluation"],
+                "page_ids": ["docs-evaluation"],
+                "evidence": [],
+                "next_gate": "none",
+                "auto_apply": False,
+            },
+        )
+        self.project["pages"] = [p for p in self.project["pages"] if p["id"] != "docs-evaluation"]
+        self._save_project()
+        self._obs(2, self._day(11), url="https://egeoagents.com/")
+        self._obs(2, self._day(12), url="https://egeoagents.com/")
+        self._pages_at(self._day(12))
+        graded = self._step(self._day(12.5))
+        self.assertEqual((graded["kind"], graded["grade"]), ("grade_outcome", "unchanged"))
+
+    def test_serp_deleted_page_after_apply_uses_recorded_target_url(self) -> None:
+        pid = self._propose()
+        applied = decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self.assertEqual(applied["ledger_row"]["target_urls"], [self.TARGET_URL])
+        self.project["pages"] = [p for p in self.project["pages"] if p["id"] != "docs-evaluation"]
+        self._save_project()
+        self._obs(2, self._day(11), url="https://egeoagents.com/")
+        self._obs(2, self._day(12), url="https://egeoagents.com/")
+        self._pages_at(self._day(12))
+        first = self._step(self._day(12.5))
+        self.assertEqual((first["kind"], first["grade"], first["window"]), ("grade_outcome", "unchanged", 7))
+        self._obs(3, self._day(17), url=self.TARGET_URL)
+        self._obs(3, self._day(18), url=self.TARGET_URL)
+        self._pages_at(self._day(18))
+        second = self._step(self._day(19.5))
+        self.assertEqual((second["kind"], second["grade"], second["window"]), ("grade_outcome", "verified", 14))
 
     def test_windows_count_from_applied_time(self) -> None:
         pid = self._propose()
@@ -557,7 +665,6 @@ class UncitedInAiOverviewTests(unittest.TestCase):
 
     def test_citation_without_application_is_unattributed(self) -> None:
         self._propose()
-        self._aio(self._day(8), cited=True)
         self._aio(self._day(9), cited=True)
         self._fresh(self._day(9))
         self.assertEqual(self._step(self._day(10.5))["grade"], "resolved_unattributed")
@@ -599,11 +706,149 @@ class UncitedInAiOverviewTests(unittest.TestCase):
     def test_url_normalization_matches_intervened_page(self) -> None:
         pid = self._propose()
         decide.mark_row(self.home, pid, "applied", now=self._day(5))
-        self._aio(self._day(11), cited=True, cited_url="https://www.egeoagents.com/docs/evaluation?utm_source=google#top")
-        self._aio(self._day(12), cited=True, cited_url="http://egeoagents.com/docs/evaluation")
+        self._aio(
+            self._day(11),
+            cited=True,
+            cited_url="https://www.egeoagents.com:443/docs/evaluation?utm_source=google&gclid=1&fbclid=2#top",
+        )
+        self._aio(self._day(12), cited=True, cited_url="http://egeoagents.com:80/docs/evaluation")
         self._fresh(self._day(12))
         graded = self._step(self._day(12.5))
         self.assertEqual((graded["kind"], graded["grade"], graded["window"]), ("grade_outcome", "verified", 7))
+
+    def _save_project(self) -> None:
+        (self.home / workspace.PROJECT_CONFIG_NAME).write_text(
+            yaml.safe_dump(self.project, sort_keys=False), encoding="utf-8"
+        )
+
+    def test_url_normalization_preserves_distinct_resources(self) -> None:
+        self.assertNotEqual(
+            decide._normalize_url("https://demo.dev/producto?ref=123"),
+            decide._normalize_url("https://demo.dev/producto?ref=456"),
+        )
+        self.assertNotEqual(
+            decide._normalize_url("https://demo.dev/a"),
+            decide._normalize_url("https://demo.dev:8443/a"),
+        )
+        self.assertNotEqual(
+            decide._normalize_url("https://demo.dev/producto;sku=123"),
+            decide._normalize_url("https://demo.dev/producto"),
+        )
+        self.assertNotEqual(
+            decide._normalize_url("https://demo.dev/producto;sku=123"),
+            decide._normalize_url("https://demo.dev/producto;sku=456"),
+        )
+        self.assertNotEqual(
+            decide._normalize_url("https://demo.dev/producto?source=organic"),
+            decide._normalize_url("https://demo.dev/producto?source=paid"),
+        )
+        self.assertEqual(
+            decide._normalize_url("https://www.demo.dev:443/producto;sku=123?ref=123&utm_source=x&gclid=y#sec"),
+            decide._normalize_url("http://demo.dev:80/producto;sku=123?ref=123&fbclid=z"),
+        )
+
+        # End-to-end: /producto?ref=456 must not verify /producto?ref=123,
+        # and :8443 must not verify default port.
+        for page in self.project["pages"]:
+            if page["id"] == "docs-evaluation":
+                page["url"] = "https://egeoagents.com/producto?ref=123"
+        self._save_project()
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._aio(self._day(11), cited=True, cited_url="https://egeoagents.com/producto?ref=456")
+        self._aio(self._day(12), cited=True, cited_url="https://egeoagents.com/producto?ref=456")
+        self._fresh(self._day(12))
+        graded = self._step(self._day(12.5))
+        self.assertEqual((graded["kind"], graded["grade"], graded["window"]), ("grade_outcome", "unchanged", 7))
+
+        self._aio(self._day(17), cited=True, cited_url="https://egeoagents.com:8443/producto?ref=123")
+        self._aio(self._day(18), cited=True, cited_url="https://egeoagents.com:8443/producto?ref=123")
+        self._fresh(self._day(18))
+        graded2 = self._step(self._day(19.5))
+        self.assertEqual((graded2["kind"], graded2["grade"], graded2["window"]), ("grade_outcome", "unchanged", 14))
+
+    def test_aio_negative_then_positive_requires_consecutive_positives(self) -> None:
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._aio(self._day(10), cited=False)
+        self._aio(self._day(11), cited=True)
+        self._fresh(self._day(11))
+        first = self._step(self._day(12.5))
+        self.assertEqual((first["kind"], first["grade"], first["window"]), ("grade_outcome", "unchanged", 7))
+        self._aio(self._day(18), cited=True)
+        self._fresh(self._day(18))
+        second = self._step(self._day(19.5))
+        self.assertEqual((second["kind"], second["grade"], second["window"]), ("grade_outcome", "verified", 14))
+
+    def test_aio_two_different_target_pages_do_not_satisfy_persistence(self) -> None:
+        for query in self.project["queries"]:
+            if query["id"] == self.QID:
+                query["target_pages"] = ["docs-evaluation", "home"]
+        self._save_project()
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._aio(self._day(11), cited=True, cited_url="https://egeoagents.com/docs/evaluation/")
+        self._aio(self._day(12), cited=True, cited_url="https://egeoagents.com/")
+        self._fresh(self._day(12))
+        first = self._step(self._day(12.5))
+        self.assertEqual((first["kind"], first["grade"], first["window"]), ("grade_outcome", "unchanged", 7))
+        self._aio(self._day(18), cited=True, cited_url="https://egeoagents.com/")
+        self._fresh(self._day(18))
+        second = self._step(self._day(19.5))
+        self.assertEqual((second["kind"], second["grade"], second["window"]), ("grade_outcome", "verified", 14))
+
+    def test_aio_duplicate_observation_does_not_satisfy_persistence(self) -> None:
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._aio(self._day(11), cited=True)
+        self._aio(self._day(11), cited=True)  # exact duplicate line / timestamp
+        self._fresh(self._day(11))
+        first = self._step(self._day(12.5))
+        self.assertEqual((first["kind"], first["grade"], first["window"]), ("grade_outcome", "unchanged", 7))
+        self._aio(self._day(18), cited=True)
+        self._fresh(self._day(18))
+        second = self._step(self._day(19.5))
+        self.assertEqual((second["kind"], second["grade"], second["window"]), ("grade_outcome", "verified", 14))
+
+    def test_aio_unidentifiable_target_url_never_verifies(self) -> None:
+        for query in self.project["queries"]:
+            if query["id"] == self.QID:
+                query["target_pages"] = []
+        self._save_project()
+        pid = self._propose()
+        decide.mark_row(self.home, pid, "applied", now=self._day(5))
+        self._aio(self._day(11), cited=True, cited_url="https://egeoagents.com/")
+        self._aio(self._day(12), cited=True, cited_url="https://egeoagents.com/")
+        self._fresh(self._day(12))
+        graded = self._step(self._day(12.5))
+        self.assertEqual((graded["kind"], graded["grade"], graded["window"]), ("grade_outcome", "unchanged", 7))
+
+    def test_aio_legacy_applied_with_deleted_page_never_verifies(self) -> None:
+        pid = self._propose()
+        decide.append_jsonl(
+            decide.ledger_path(self.home),
+            {
+                "v": 1,
+                "id": "legacy-aio-mark-applied",
+                "ts": self._day(5).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "project_id": self.project["project"]["id"],
+                "kind": "mark_applied",
+                "status": "applied",
+                "target_id": pid,
+                "query_ids": [self.QID],
+                "page_ids": ["docs-evaluation"],
+                "evidence": [],
+                "next_gate": "none",
+                "auto_apply": False,
+            },
+        )
+        self.project["pages"] = [p for p in self.project["pages"] if p["id"] != "docs-evaluation"]
+        self._save_project()
+        self._aio(self._day(11), cited=True, cited_url="https://egeoagents.com/")
+        self._aio(self._day(12), cited=True, cited_url="https://egeoagents.com/")
+        self._fresh(self._day(12))
+        graded = self._step(self._day(12.5))
+        self.assertEqual((graded["kind"], graded["grade"], graded["window"]), ("grade_outcome", "unchanged", 7))
 
     def test_still_uncited_is_unchanged(self) -> None:
         self._propose()
