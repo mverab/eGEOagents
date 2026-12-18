@@ -31,10 +31,11 @@ from __future__ import annotations
 import argparse
 from collections import Counter
 from dataclasses import dataclass
-from datetime import date as dt_date
+from datetime import date as dt_date, datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 import json
 from pathlib import Path
+import re
 import sys
 from typing import Any, Iterable, Sequence
 
@@ -78,16 +79,35 @@ def _round_decimal(numerator: int, denominator: int, places: int = 2, scale: int
     return float(value.quantize(quant, rounding=ROUND_HALF_UP))
 
 
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
 def _parse_iso_date(value: Any) -> dt_date | None:
     if not isinstance(value, str):
         return None
-    cleaned = value.strip()
-    if len(cleaned) != 10:
+    if not _ISO_DATE_RE.fullmatch(value):
         return None
     try:
-        return dt_date.fromisoformat(cleaned)
+        return dt_date.fromisoformat(value)
     except ValueError:
         return None
+
+
+def _parse_iso_timestamp(value: Any) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    cleaned = value.strip()
+    if not cleaned or ("T" not in cleaned and "t" not in cleaned and " " not in cleaned):
+        return None
+    if cleaned.endswith(("Z", "z")):
+        cleaned = cleaned[:-1] + "+00:00"
+    try:
+        dt = datetime.fromisoformat(cleaned)
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def _iso_week_label(date_str: str) -> str | None:
@@ -147,7 +167,7 @@ def validate_snapshot_data(
     if not isinstance(data, dict):
         return "JSON root is not an object"
 
-    if "invalid" in data and data["invalid"] is not None:
+    if "invalid" in data:
         if not isinstance(data["invalid"], bool):
             return "invalid field is not a boolean"
         if data["invalid"] is True:
@@ -159,10 +179,9 @@ def validate_snapshot_data(
     if data.get("error"):
         return f"top-level error: {data['error']}"
 
-    raw_date = data.get("date")
-    candidate_date = raw_date if raw_date is not None else fallback_date
-    if candidate_date is not None and _parse_iso_date(candidate_date) is None:
-        return f"invalid ISO date: {candidate_date!r}"
+    candidate_date = data["date"] if "date" in data else fallback_date
+    if _parse_iso_date(candidate_date) is None:
+        return f"invalid ISO date (expected YYYY-MM-DD): {candidate_date!r}"
 
     results = data.get("results")
     if not isinstance(results, list) or not results:
@@ -251,6 +270,29 @@ class SnapshotRecord:
     valid: bool
     invalid_reason: str | None
     results: tuple[QueryRecord, ...]
+    parsed_date: dt_date | None = None
+    ts: str | None = None
+    parsed_ts: datetime | None = None
+
+
+def _snapshot_sort_key(snap: SnapshotRecord) -> tuple[int, dt_date, datetime, int, str, str]:
+    """Sort chronologically by normalized YYYY-MM-DD date, then ts, then filename."""
+    if snap.parsed_date is not None:
+        d = snap.parsed_date
+        if snap.parsed_ts is not None:
+            return (0, d, snap.parsed_ts, 1, snap.date, snap.filename)
+        fallback_ts = datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+        return (0, d, fallback_ts, 0, snap.date, snap.filename)
+    return (1, dt_date.max, datetime.max.replace(tzinfo=timezone.utc), 0, snap.date, snap.filename)
+
+
+def _iso_week_recency_key(snap: SnapshotRecord) -> tuple[datetime, int, dt_date, str]:
+    """Rank valid snapshots within the same ISO week/day by ts, then date, then filename."""
+    d = snap.parsed_date or dt_date.min
+    if snap.parsed_ts is not None:
+        return (snap.parsed_ts, 1, d, snap.filename)
+    fallback_ts = datetime(d.year, d.month, d.day, tzinfo=timezone.utc)
+    return (fallback_ts, 0, d, snap.filename)
 
 
 def load_snapshot(
@@ -260,6 +302,7 @@ def load_snapshot(
     expected_queries: Sequence[str] | frozenset[str] | None = DEFAULT_EXPECTED_QUERIES,
 ) -> SnapshotRecord:
     fallback_date = path.name.split(".")[0]
+    fallback_parsed_date = _parse_iso_date(fallback_date)
     fallback_week = _iso_week_label(fallback_date)
     try:
         raw = path.read_text(encoding="utf-8")
@@ -273,6 +316,7 @@ def load_snapshot(
             valid=False,
             invalid_reason=f"invalid UTF-8 encoding: {exc}",
             results=(),
+            parsed_date=fallback_parsed_date,
         )
     except (OSError, json.JSONDecodeError) as exc:
         return SnapshotRecord(
@@ -283,9 +327,22 @@ def load_snapshot(
             valid=False,
             invalid_reason=f"unreadable or malformed JSON: {exc}",
             results=(),
+            parsed_date=fallback_parsed_date,
         )
 
-    date = str(data.get("date") or fallback_date) if isinstance(data, dict) else fallback_date
+    if isinstance(data, dict):
+        raw_date = data["date"] if "date" in data else fallback_date
+        parsed_date = _parse_iso_date(raw_date)
+        date = parsed_date.isoformat() if parsed_date is not None else (str(raw_date) if raw_date is not None else fallback_date)
+        raw_ts = data.get("ts")
+        ts = raw_ts if isinstance(raw_ts, str) else None
+        parsed_ts = _parse_iso_timestamp(raw_ts)
+    else:
+        parsed_date = fallback_parsed_date
+        date = fallback_date
+        ts = None
+        parsed_ts = None
+
     iso_week = _iso_week_label(date)
     model = str(data["model"]) if isinstance(data, dict) and data.get("model") else None
     reason = validate_snapshot_data(
@@ -302,6 +359,9 @@ def load_snapshot(
             valid=False,
             invalid_reason=reason,
             results=(),
+            parsed_date=parsed_date,
+            ts=ts,
+            parsed_ts=parsed_ts,
         )
 
     records: list[QueryRecord] = []
@@ -328,24 +388,25 @@ def load_snapshot(
         valid=True,
         invalid_reason=None,
         results=tuple(records),
+        parsed_date=parsed_date,
+        ts=ts,
+        parsed_ts=parsed_ts,
     )
 
 
 def deduplicate_by_iso_week(
     valid_snaps: Sequence[SnapshotRecord],
 ) -> tuple[list[SnapshotRecord], list[dict[str, Any]]]:
-    """Keep one valid snapshot per ISO calendar week (deterministic: latest valid snapshot)."""
-    latest_by_week: dict[str, SnapshotRecord] = {}
+    """Keep one valid snapshot per ISO calendar week (deterministic: latest valid snapshot by ts, date, filename)."""
     grouped: dict[str, list[SnapshotRecord]] = {}
     for snap in valid_snaps:
         week_key = snap.iso_week or snap.date
         grouped.setdefault(week_key, []).append(snap)
-        latest_by_week[week_key] = snap  # valid_snaps is sorted by (date, filename)
 
     kept: list[SnapshotRecord] = []
     dropped: list[dict[str, Any]] = []
     for week_key in sorted(grouped):
-        winner = latest_by_week[week_key]
+        winner = max(grouped[week_key], key=_iso_week_recency_key)
         kept.append(winner)
         for snap in grouped[week_key]:
             if snap is not winner:
@@ -358,7 +419,7 @@ def deduplicate_by_iso_week(
                         "superseded_by_file": winner.filename,
                     }
                 )
-    kept.sort(key=lambda s: (s.date, s.filename))
+    kept.sort(key=_snapshot_sort_key)
     return kept, dropped
 
 
@@ -595,7 +656,7 @@ def analyze_directory(
         )
         for p in files
     ]
-    snapshots.sort(key=lambda s: (s.date, s.filename))
+    snapshots.sort(key=_snapshot_sort_key)
 
     valid_snaps = [s for s in snapshots if s.valid]
     invalid_snaps = [s for s in snapshots if not s.valid]

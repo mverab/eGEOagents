@@ -465,6 +465,43 @@ def test_iso_week_sensitivity_mode_keeps_latest_valid_per_week(tmp_path: Path) -
         "head_query_denom": 2,
     }
 
+    # Exact assertions for last_window in ISO-week mode (2026-08-17, 2026-08-24;
+    # excludes 2026-08-25.invalid.json in the same ISO week 2026-W35).
+    assert comp["last_window"] == {
+        "snapshots": 2,
+        "calendar_weeks": 2,
+        "start_date": "2026-08-17",
+        "end_date": "2026-08-24",
+        "mentions_total": 8,
+        "mentions_total_denom": 20,
+        "mentions_total_avg": 4.0,
+        "mentions_total_pct": 40.0,
+        "mentions_branded": 4,
+        "mentions_branded_denom": 4,
+        "mentions_branded_avg": 2.0,
+        "mentions_branded_pct": 100.0,
+        "branded_all_mentioned_snapshots": 2,
+        "mentions_generic": 4,
+        "mentions_generic_denom": 16,
+        "mentions_generic_avg": 2.0,
+        "mentions_generic_pct": 25.0,
+        "citations_total": 5,
+        "citations_total_denom": 20,
+        "citations_total_avg": 2.5,
+        "citations_total_pct": 25.0,
+        "citations_branded": 3,
+        "citations_branded_denom": 4,
+        "citations_branded_avg": 1.5,
+        "citations_branded_pct": 75.0,
+        "citations_generic": 2,
+        "citations_generic_denom": 16,
+        "citations_generic_avg": 1.0,
+        "citations_generic_pct": 12.5,
+        "head_query_mentions": 1,
+        "head_query_citations": 1,
+        "head_query_denom": 2,
+    }
+
     assert comp["all_valid"] == {
         "snapshots": 3,
         "calendar_weeks": 3,
@@ -499,6 +536,282 @@ def test_iso_week_sensitivity_mode_keeps_latest_valid_per_week(tmp_path: Path) -
         "head_query_citations": 1,
         "head_query_denom": 3,
     }
+
+    # Verify per_query_last_window and cooccurrence_last_window in ISO-week mode
+    by_q_last_iso = {row["query"]: row for row in report["per_query_last_window"]}
+    assert by_q_last_iso[HEAD_QUERY] == {
+        "query": HEAD_QUERY,
+        "type": "generic",
+        "snapshots": 2,
+        "mentions": 1,
+        "mentions_pct": 50.0,
+        "citations": 1,
+        "citations_pct": 50.0,
+    }
+    assert by_q_last_iso["GEO evaluation harness open source"] == {
+        "query": "GEO evaluation harness open source",
+        "type": "generic",
+        "snapshots": 2,
+        "mentions": 2,
+        "mentions_pct": 100.0,
+        "citations": 0,
+        "citations_pct": 0.0,
+    }
+    assert report["cooccurrence_generic_mention_no_own_citation"]["last_window"] == {
+        "total_responses": 3,
+        "domains": [{"domain": "github.com", "responses": 3, "pct": 100.0}],
+    }
+
+
+# --- Strict YYYY-MM-DD date validation, ts recency in ISO mode, boolean invalid ---
+
+
+def test_rejects_non_yyyy_mm_dd_date_and_sorts_by_normalized_date(tmp_path: Path) -> None:
+    # ISO week-date '2026-W32-3' is 10 chars and accepted by Python's date.fromisoformat(),
+    # which previously let it pass validation and sort after '2026-12-14'.
+    _write_snapshot(
+        tmp_path,
+        "2026-08-05.json",
+        {"date": "2026-W32-3", "model": "sonar", "results": _make_10q_results()},
+    )
+    _write_snapshot(
+        tmp_path,
+        "2026-08-06.json",
+        {"date": "20260806", "model": "sonar", "results": _make_10q_results()},
+    )
+    _write_snapshot(
+        tmp_path,
+        "2026-08-07.json",
+        {"date": "2026-02-30", "model": "sonar", "results": _make_10q_results()},
+    )
+    _write_snapshot(
+        tmp_path,
+        "2026-08-08.json",
+        {"date": None, "model": "sonar", "results": _make_10q_results()},
+    )
+    # Valid YYYY-MM-DD snapshots (filenames intentionally out of chronological order)
+    _write_snapshot(
+        tmp_path,
+        "z_early.json",
+        {"date": "2026-08-09", "model": "sonar", "results": _make_10q_results()},
+    )
+    _write_snapshot(
+        tmp_path,
+        "a_late.json",
+        {"date": "2026-12-14", "model": "sonar", "results": _make_10q_results()},
+    )
+
+    for mode in ("runs", "iso-week"):
+        report = stats.analyze_directory(tmp_path, window=1, mode=mode)
+        assert report["summary"]["valid_snapshots"] == 2
+        assert report["summary"]["included_snapshots"] == 2
+        assert report["summary"]["invalid_snapshots"] == 4
+        assert report["summary"]["start_date"] == "2026-08-09"
+        assert report["summary"]["end_date"] == "2026-12-14"
+        invalid_files = {item["file"]: item["reason"] for item in report["invalid"]}
+        assert set(invalid_files) == {
+            "2026-08-05.json",
+            "2026-08-06.json",
+            "2026-08-07.json",
+            "2026-08-08.json",
+        }
+        for reason in invalid_files.values():
+            assert "date" in reason.lower()
+
+
+def test_iso_week_picks_latest_by_ts_then_date_then_filename(tmp_path: Path) -> None:
+    # Same day (2026-12-14): earlier ts has lexicographically LATER filename ('z' > 'a').
+    # ISO mode must pick the 18:00 run ('a') over the 09:00 run ('z').
+    _write_snapshot(
+        tmp_path,
+        "2026-12-14-z.json",
+        {
+            "date": "2026-12-14",
+            "ts": "2026-12-14T09:00:00+00:00",
+            "model": "sonar",
+            "results": _make_10q_results(),  # 0 generic mentions
+        },
+    )
+    _write_snapshot(
+        tmp_path,
+        "2026-12-14-a.json",
+        {
+            "date": "2026-12-14",
+            "ts": "2026-12-14T18:00:00+00:00",
+            "model": "sonar",
+            "results": _make_10q_results(
+                {
+                    HEAD_QUERY: {"egeo_mentioned": True},
+                    "open source AEO tools": {"egeo_mentioned": True},
+                    "GEO evaluation harness open source": {"egeo_mentioned": True},
+                }
+            ),  # 3 generic mentions
+        },
+    )
+
+    # Same day (2026-12-07) with different timezone offsets:
+    # 10:00+02:00 == 08:00Z (older), 09:00Z == 09:00Z (newer, despite filename 'a' < 'z').
+    _write_snapshot(
+        tmp_path,
+        "2026-12-07-z.json",
+        {
+            "date": "2026-12-07",
+            "ts": "2026-12-07T10:00:00+02:00",
+            "model": "sonar",
+            "results": _make_10q_results(),  # 0 generic mentions
+        },
+    )
+    _write_snapshot(
+        tmp_path,
+        "2026-12-07-a.json",
+        {
+            "date": "2026-12-07",
+            "ts": "2026-12-07T09:00:00Z",
+            "model": "sonar",
+            "results": _make_10q_results({"open source AEO tools": {"egeo_mentioned": True}}),
+        },
+    )
+
+    # Tie-breaker 1: identical ts in same ISO week (2026-W49) -> later date wins
+    _write_snapshot(
+        tmp_path,
+        "2026-11-30-z.json",
+        {
+            "date": "2026-11-30",
+            "ts": "2026-12-01T00:00:00+00:00",
+            "model": "sonar",
+            "results": _make_10q_results(),
+        },
+    )
+    _write_snapshot(
+        tmp_path,
+        "2026-12-01-a.json",
+        {
+            "date": "2026-12-01",
+            "ts": "2026-12-01T00:00:00+00:00",
+            "model": "sonar",
+            "results": _make_10q_results({"GEO evaluation harness open source": {"egeo_mentioned": True}}),
+        },
+    )
+
+    # Tie-breaker 2: identical ts and date (2026-W48) -> later filename wins
+    _write_snapshot(
+        tmp_path,
+        "2026-11-23-a.json",
+        {
+            "date": "2026-11-23",
+            "ts": "2026-11-23T12:00:00+00:00",
+            "model": "sonar",
+            "results": _make_10q_results(),
+        },
+    )
+    _write_snapshot(
+        tmp_path,
+        "2026-11-23-b.json",
+        {
+            "date": "2026-11-23",
+            "ts": "2026-11-23T12:00:00+00:00",
+            "model": "sonar",
+            "results": _make_10q_results({HEAD_QUERY: {"egeo_mentioned": True}}),
+        },
+    )
+
+    report = stats.analyze_directory(tmp_path, window=2, mode="iso-week")
+    assert report["summary"]["valid_snapshots"] == 8
+    assert report["summary"]["included_snapshots"] == 4
+    assert report["summary"]["deduped_same_week"] == 4
+
+    included_files = [row["file"] for row in report["weekly"] if row["included"]]
+    assert included_files == [
+        "2026-11-23-b.json",
+        "2026-12-01-a.json",
+        "2026-12-07-a.json",
+        "2026-12-14-a.json",
+    ]
+    # Last 2 ISO weeks (2026-12-07-a + 2026-12-14-a) must have 1 + 3 = 4 generic mentions
+    assert report["comparison"]["last_window"]["mentions_generic"] == 4
+    assert report["comparison"]["last_window"]["mentions_generic_denom"] == 16
+    assert report["comparison"]["last_window"]["mentions_generic_pct"] == 25.0
+    assert report["comparison"]["last_window"]["mentions_generic_avg"] == 2.0
+
+
+def test_rejects_null_or_non_boolean_invalid_field(tmp_path: Path) -> None:
+    # Explicit invalid: False is valid
+    _write_snapshot(
+        tmp_path,
+        "2026-12-07.json",
+        {
+            "date": "2026-12-07",
+            "ts": "2026-12-07T13:00:00+00:00",
+            "invalid": False,
+            "model": "sonar",
+            "results": _make_10q_results({HEAD_QUERY: {"egeo_mentioned": True}}),
+        },
+    )
+    # Valid run on 2026-12-14 (2026-W51)
+    _write_snapshot(
+        tmp_path,
+        "2026-12-14.json",
+        {
+            "date": "2026-12-14",
+            "ts": "2026-12-14T13:00:00+00:00",
+            "model": "sonar",
+            "results": _make_10q_results(
+                {
+                    HEAD_QUERY: {"egeo_mentioned": True},
+                    "open source AEO tools": {"egeo_mentioned": True},
+                }
+            ),
+        },
+    )
+    # Next day in same ISO week with invalid: None (null) — must be rejected and NOT supersede 2026-12-14
+    _write_snapshot(
+        tmp_path,
+        "2026-12-15.json",
+        {
+            "date": "2026-12-15",
+            "ts": "2026-12-15T13:00:00+00:00",
+            "invalid": None,
+            "model": "sonar",
+            "results": _make_10q_results(),
+        },
+    )
+    # Non-boolean string and int invalid fields
+    _write_snapshot(
+        tmp_path,
+        "2026-12-16.json",
+        {
+            "date": "2026-12-16",
+            "invalid": "false",
+            "model": "sonar",
+            "results": _make_10q_results(),
+        },
+    )
+    _write_snapshot(
+        tmp_path,
+        "2026-12-17.json",
+        {
+            "date": "2026-12-17",
+            "invalid": 0,
+            "model": "sonar",
+            "results": _make_10q_results(),
+        },
+    )
+
+    for mode in ("runs", "iso-week"):
+        report = stats.analyze_directory(tmp_path, window=1, mode=mode)
+        assert report["summary"]["valid_snapshots"] == 2
+        assert report["summary"]["included_snapshots"] == 2
+        assert report["summary"]["invalid_snapshots"] == 3
+        assert report["summary"]["end_date"] == "2026-12-14"
+        invalid_map = {item["file"]: item["reason"] for item in report["invalid"]}
+        assert set(invalid_map) == {"2026-12-15.json", "2026-12-16.json", "2026-12-17.json"}
+        for reason in invalid_map.values():
+            assert "boolean" in reason.lower()
+        assert report["comparison"]["last_window"]["mentions_generic"] == 2
+        assert report["comparison"]["last_window"]["mentions_generic_denom"] == 8
+        assert report["comparison"]["last_window"]["mentions_generic_pct"] == 25.0
+        assert report["comparison"]["last_window"]["mentions_generic_avg"] == 2.0
 
 
 # --- Finding 5: Fixed query set validation (missing, extra, duplicate queries) ---
@@ -690,6 +1003,9 @@ def test_cli_markdown_and_json_output_both_modes(tmp_path: Path) -> None:
         text=True,
     )
     assert "5/16 (31.3%, avg 2.50/8)" in md_iso.stdout
+    assert "4/16 (25.0%, avg 2.00/8)" in md_iso.stdout
+    assert "5/20 (25.0%, avg 2.50/10)" in md_iso.stdout
+    assert "2/16 (12.5%, avg 1.00/8)" in md_iso.stdout
     assert "8/30 (26.7%, avg 2.67/10)" in md_iso.stdout
     assert "5/6 (83.3%, avg 1.67/2)" in md_iso.stdout
 
@@ -705,6 +1021,40 @@ def test_cli_markdown_and_json_output_both_modes(tmp_path: Path) -> None:
     assert parsed["summary"]["valid_snapshots"] == 4
     assert parsed["summary"]["included_snapshots"] == 3
     assert parsed["summary"]["invalid_snapshots"] == 2
+    assert parsed["comparison"]["last_window"] == {
+        "snapshots": 2,
+        "calendar_weeks": 2,
+        "start_date": "2026-08-17",
+        "end_date": "2026-08-24",
+        "mentions_total": 8,
+        "mentions_total_denom": 20,
+        "mentions_total_avg": 4.0,
+        "mentions_total_pct": 40.0,
+        "mentions_branded": 4,
+        "mentions_branded_denom": 4,
+        "mentions_branded_avg": 2.0,
+        "mentions_branded_pct": 100.0,
+        "branded_all_mentioned_snapshots": 2,
+        "mentions_generic": 4,
+        "mentions_generic_denom": 16,
+        "mentions_generic_avg": 2.0,
+        "mentions_generic_pct": 25.0,
+        "citations_total": 5,
+        "citations_total_denom": 20,
+        "citations_total_avg": 2.5,
+        "citations_total_pct": 25.0,
+        "citations_branded": 3,
+        "citations_branded_denom": 4,
+        "citations_branded_avg": 1.5,
+        "citations_branded_pct": 75.0,
+        "citations_generic": 2,
+        "citations_generic_denom": 16,
+        "citations_generic_avg": 1.0,
+        "citations_generic_pct": 12.5,
+        "head_query_mentions": 1,
+        "head_query_citations": 1,
+        "head_query_denom": 2,
+    }
     assert parsed["comparison"]["all_valid"]["citations_total"] == 8
     assert parsed["comparison"]["all_valid"]["citations_total_denom"] == 30
     assert parsed["comparison"]["all_valid"]["citations_total_pct"] == 26.7
