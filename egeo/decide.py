@@ -161,8 +161,7 @@ def ledger_state(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             elif state["applied_ts"] is None:
                 state["status"] = "applied"
                 state["applied_ts"] = _parse_ts(row.get("ts"))
-                if row.get("target_urls"):
-                    state["target_urls"] = list(row["target_urls"])
+                state["target_urls"] = list(row.get("target_urls") or [])
                 # Grades recorded before the application measured the untouched page.
                 state["pre_application_grades"] = state["grades"]
                 state["grades"] = {}
@@ -478,7 +477,7 @@ def _normalize_url(url: str) -> str:
     return urlunparse(("https", netloc, path, parts.params, query, ""))
 
 
-def _raw_target_urls(project: Dict[str, Any], row: Dict[str, Any]) -> List[str]:
+def _project_target_urls(project: Dict[str, Any], row: Dict[str, Any]) -> List[str]:
     pages = {p["id"]: p for p in project.get("pages", []) if p.get("id")}
     page_ids = list(row.get("page_ids") or [])
     if not page_ids:
@@ -490,17 +489,14 @@ def _raw_target_urls(project: Dict[str, Any], row: Dict[str, Any]) -> List[str]:
     for pid in page_ids:
         page = pages.get(pid)
         if page and page.get("url"):
-            url = str(page["url"]).strip()
-            if url and url not in urls:
-                urls.append(url)
+            norm = _normalize_url(str(page["url"]))
+            if norm and norm not in urls:
+                urls.append(norm)
     return urls
 
 
-def _target_urls(project: Dict[str, Any], row: Dict[str, Any]) -> set[str]:
-    raw_urls = list(row.get("target_urls") or [])
-    if not raw_urls:
-        raw_urls = _raw_target_urls(project, row)
-    return {norm for url in raw_urls if (norm := _normalize_url(str(url)))}
+def _target_urls(row: Dict[str, Any]) -> set[str]:
+    return {norm for url in (row.get("target_urls") or []) if (norm := _normalize_url(str(url)))}
 
 
 def _overview_matched_target_urls(record: Dict[str, Any], target_urls: set[str]) -> set[str]:
@@ -523,26 +519,6 @@ def _serp_matched_target_urls(record: Dict[str, Any], target_urls: set[str]) -> 
     }
 
 
-def _dedupe_observations(observations: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    deduped: List[Dict[str, Any]] = []
-    seen_ts: Dict[datetime, int] = {}
-    seen_raw: set[str] = set()
-    for obs in observations:
-        ts = _parse_ts(obs.get("ts"))
-        if ts is not None:
-            if ts in seen_ts:
-                deduped[seen_ts[ts]] = obs
-            else:
-                seen_ts[ts] = len(deduped)
-                deduped.append(obs)
-        else:
-            raw = json.dumps(obs, sort_keys=True)
-            if raw not in seen_raw:
-                seen_raw.add(raw)
-                deduped.append(obs)
-    return deduped
-
-
 def _persisted_target_url(
     observations: List[Dict[str, Any]],
     target_urls: set[str],
@@ -550,13 +526,19 @@ def _persisted_target_url(
 ) -> bool:
     if not target_urls:
         return False
-    unique = _dedupe_observations(observations)
-    if len(unique) < VERIFIED_MIN_OBSERVATIONS:
+    by_ts: Dict[datetime, set[str]] = {}
+    for obs in observations:
+        ts = _parse_ts(obs.get("ts"))
+        if ts is None:
+            continue
+        hits = matched_urls(obs, target_urls)
+        by_ts[ts] = hits if ts not in by_ts else (by_ts[ts] & hits)
+    ordered = [by_ts[ts] for ts in sorted(by_ts)]
+    if len(ordered) < VERIFIED_MIN_OBSERVATIONS:
         return False
-    tail = unique[-VERIFIED_MIN_OBSERVATIONS:]
-    common = matched_urls(tail[0], target_urls)
-    for obs in tail[1:]:
-        common &= matched_urls(obs, target_urls)
+    common = set(ordered[-VERIFIED_MIN_OBSERVATIONS])
+    for hits in ordered[-VERIFIED_MIN_OBSERVATIONS + 1 :]:
+        common &= hits
         if not common:
             return False
     return bool(common)
@@ -582,7 +564,7 @@ def _grade_row(home: Path, project: Dict[str, Any], row: Dict[str, Any]) -> Tupl
             evidence.append(str(stream.relative_to(home)) if stream.is_relative_to(home) else str(stream))
         return found
 
-    target_urls = _target_urls(project, row)
+    target_urls = _target_urls(row)
     if kind == "escalate_uncited":
         query_ids = set(row.get("query_ids") or [])
         shown_later = False
@@ -838,7 +820,7 @@ def mark_row(
         except (workspace.ProjectConfigError, OSError):
             project = None
         if project is not None:
-            target_urls = _raw_target_urls(project, state)
+            target_urls = _project_target_urls(project, state)
     row = {
         "v": SCHEMA_VERSION,
         "id": f"{now.strftime('%Y-%m-%dT%H:%MZ')}-mark-{status}-{_slug(ledger_id)}",
