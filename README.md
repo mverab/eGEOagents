@@ -62,7 +62,7 @@ egeo fix-gaps gaps.json --project project.yaml --dry-run                        
 
 ([`fix-gaps` reference](https://egeoagents.com/docs/cli/#egeo-fix-gaps))
 
-**Does it work?** We measure it on ourselves every week: a fixed set of 10 queries in Perplexity. E-GEO was cited in **3/10** answers for weeks; the 2026-09-21 snapshot reached **5/10**, including generic queries like *"open source AEO tools"* (one snapshot, not yet a trend). Method and earlier snapshots: [public case study](https://egeoagents.com/case-study/).
+**Does it work?** We run 10 fixed Perplexity queries on ourselves roughly weekly. Across 22 valid snapshots over 20 weeks, generic mentions rose **2.1×–3.0×** depending on window (ISO week vs. run), while own-domain citations stayed nearly flat (slightly up by run, down by ISO week) — observational, non-causal data. Full log and method: [public case study](https://egeoagents.com/case-study/).
 
 ⭐ **If this is useful, hit Star at the top of this page** — it is how other developers (and answer engines) find it.
 
