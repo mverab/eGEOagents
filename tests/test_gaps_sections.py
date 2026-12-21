@@ -449,3 +449,16 @@ def test_added_claim_rejects_before_judge(project: Path) -> None:
     assert page["fidelity"]["rules"]["violations"] == ["claim_added:best"]
     assert page["fidelity"]["judge"] is None and len(jev.requests) == 1
     _no_output(project)
+
+
+def test_added_urgency_rejects_before_judge(project: Path) -> None:
+    """openspec update-fidelity-flag-added-urgency: invented scarcity is a rule violation."""
+    jev = ScriptedJev(LOSES)
+    urgent = GOOD_REWRITE.replace(" for 42 more.", " for 42 more. Hurry, while supplies last.")
+    assert urgent != GOOD_REWRITE
+    report = _run(project, jev, lambda *a: urgent)
+    page = report["pages"][0]
+    assert page["status"] == "rejected_fidelity_rules"
+    assert page["fidelity"]["rules"]["violations"] == ["claim_added:hurry", "claim_added:while supplies last"]
+    assert page["fidelity"]["judge"] is None and len(jev.requests) == 1
+    _no_output(project)

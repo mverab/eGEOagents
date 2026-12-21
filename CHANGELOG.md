@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Fidelity gate (`egeo optimize`, both modes of `egeo fix-gaps`, the URL audit): invented urgency and scarcity is now a `claim_added` violation. A rewrite that adds "limited time", "act now", "hurry", "while supplies last", "last chance", "ends soon", "today only", "don't miss out" and similar phrases, or in Spanish "por tiempo limitado", "plazas limitadas", "últimas unidades", "solo hoy", "date prisa", "hasta agotar existencias" and similar, gets the repair attempt, then goes to `rejected/` or is withheld. A deadline the original already states may stay. Calls to action ("Start today", "Get started now") and bare "now", "today" or "limited" are not flagged. Before, `Acme syncs 3 calendars. Limited time offer!` passed as a faithful rewrite of `Acme syncs 3 calendars.` (openspec `update-fidelity-flag-added-urgency`).
+- The repair instruction explains that `claim_added` covers urgency, and the fidelity rules listed in the CLI and URL audit docs, the README, `USAGE.md` and the `--allow-lossy` help now name added claims and urgency. The URL audit docs also gain the claim rule that 2.5.0 added.
+
 ## [2.5.3] - 2026-12-21
 
 ### Changed

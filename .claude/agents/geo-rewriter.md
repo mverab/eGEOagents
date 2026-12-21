@@ -37,7 +37,7 @@ one is rejected there, so it must not be produced here either.
 ### Must Not Add
 - Promotional or absolute claims the original never made: "best" (except "Best for …"), "#1", "leading", "top-rated", "world-class", "ultimate", "guaranteed", "cutting-edge", "comprehensive", "award-winning", "perfect", "most trusted", "fastest"; in Spanish "el mejor", "líder", "garantizado", "de vanguardia"
 - Features or benefits the text does not state ("real-time", "scalable", "easy to use", "for all sizes")
-- Urgency or scarcity: no "limited time", "act now" or countdowns unless the original states a real deadline
+- Urgency or scarcity: no "limited time", "act now", "while supplies last" or countdowns unless the original states a real deadline (the fidelity check flags these phrases as `claim_added`)
 - A "Why choose us" section, invented testimonials, statistics or ratings
 - Placeholders inside the content: list missing evidence separately (see Output Format)
 

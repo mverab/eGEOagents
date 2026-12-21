@@ -379,6 +379,7 @@ def test_rewriter_loads_prompt_pair_and_repair_suffix():
     assert "product description" in captured["system"]
     assert "link_removed:https://x.y" in captured["user"]
     assert "`claim_added:X`" in captured["user"]
+    assert "urgency" in captured["user"]  # openspec update-fidelity-flag-added-urgency
     assert "old {{description}}" in captured["user"]  # suffix is not re-rendered as a template
     with pytest.raises(ValueError):
         Rewriter(client=_Client(), model="m", prompts_dir=prompts, content_type="poem")

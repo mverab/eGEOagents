@@ -30,7 +30,8 @@ Based on E-GEO research, these features consistently improve AI-engine rankings:
 ### Fidelity Rules (they win over any feature)
 Every rewrite keeps every link, number, table row and code block of the original, keeps at
 least 80% of its length, and adds no promotional or absolute claim it never made ("best"
-except "Best for …", "#1", "leading", "top-rated", "guaranteed", "comprehensive", …). The
+except "Best for …", "#1", "leading", "top-rated", "guaranteed", "comprehensive", …) and no
+urgency or scarcity it never stated ("limited time", "act now", "while supplies last"). The
 `egeo` CLI enforces these rules in `egeo.fidelity`; `/geo` and `/geo:optimize` run the same
 check. A rewrite that fails them goes to `geo-output/rejected/`.
 
