@@ -1,3 +1,12 @@
+> **Archived as superseded (2026-12-21), not as implemented.** The checklist in `tasks.md` was never
+> ticked, so it is left as it was. Done elsewhere, by file: `.github/ISSUE_TEMPLATE/`,
+> `.github/PULL_REQUEST_TEMPLATE.md`, `.github/FUNDING.yml`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`,
+> `docs/getting-started.md`, `docs/how-it-works.md`, `docs/faq.md`, `.github/launch-materials/`,
+> GitHub releases and topics (see `add-skills-sh-discoverability`). Not pursued: coordinated early
+> stars, launch-day timing, and the Gumroad plan; monetization is out of scope of this change. Its
+> `opensource-strategy` spec was never adopted, so it is archived with `--skip-specs`. Current
+> direction: `openspec/project.md` and `validate-evidence-loop-roadmap`.
+
 # Change: Launch E-GEO as Open Source with SEO/GEO Optimization
 
 ## Why

@@ -67,14 +67,14 @@ Rewrites content applying the 10 GEO features while preserving brand voice and f
 
 | # | Feature | What it means |
 |---|---------|---------------|
-| 1 | **Ranking Emphasis** | Frame as best/top choice |
+| 1 | **Ranking Emphasis** | Say who the page is best for; no unbacked superlatives |
 | 2 | **User Intent Alignment** | Directly address search intent |
-| 3 | **Competitive Differentiation** | Highlight unique advantages |
+| 3 | **Competitive Differentiation** | Make stated differences explicit; invent none |
 | 4 | **Social Proof** | Reviews, testimonials, stats |
-| 5 | **Compelling Narrative** | Persuasive, engaging language |
-| 6 | **Authoritativeness** | Expert, confident tone |
+| 5 | **Compelling Narrative** | Clear flow from features to benefits |
+| 6 | **Authoritativeness** | Verifiable specifics: credentials, sources, dates |
 | 7 | **Unique Selling Points** | Clear differentiators |
-| 8 | **Urgency Signals** | Scarcity or time-sensitivity |
+| 8 | **Urgency Signals** | Only real dates already on the page; never invented |
 | 9 | **Scannable Format** | Headings, bullets, structure |
 | 10 | **Factual Accuracy** | Never fabricate data |
 

@@ -228,11 +228,11 @@ The E-GEO paper reports that:
 
 | Feature | What E-GEO Does |
 |---------|-----------------|
-| **Ranking Emphasis** | Positions your content as the top choice |
+| **Ranking Emphasis** | States plainly who the page is best for, with no superlative it can't back |
 | **User Intent** | Directly answers what users are looking for |
-| **Competitive Edge** | Highlights your unique advantages |
+| **Competitive Edge** | Makes the differences your page already states explicit |
 | **Social Proof** | Integrates trust signals and testimonials |
-| **Authority** | Establishes expert, confident tone |
+| **Authority** | Surfaces verifiable specifics: credentials, sources, dates |
 | **Scannability** | Structures for easy AI parsing |
 
 Results vary by content quality and competition. See the paper for full methodology and findings: [arXiv:2511.20867](https://arxiv.org/abs/2511.20867).
@@ -468,8 +468,8 @@ E-GEO delivers outputs that look like they came from a $100M company:
 │  🎯 GEO AUDIT REPORT                                        │
 ├─────────────────────────────────────────────────────────────┤
 │  URL: yoursite.com/pricing                                  │
-│  Score: 78/100                                              │
-│  Ranking Potential: ████████░░ 78%                          │
+│  Signals detected: 6 of 10 (heuristic, not a ranking)       │
+│  Simulated rank: #4 of 5 (low confidence)                   │
 ├─────────────────────────────────────────────────────────────┤
 │                                                             │
 │  ✅ STRENGTHS                                               │
@@ -477,13 +477,13 @@ E-GEO delivers outputs that look like they came from a $100M company:
 │  • Good content structure                                   │
 │                                                             │
 │  ⚠️ GAPS                                                    │
-│  • Missing social proof → Add customer count                │
-│  • No urgency signals → Add limited-time offer              │
+│  • Missing social proof → Add a real customer count         │
+│  • No direct answer → Open with the answer to the query     │
 │                                                             │
 │  📈 PRIORITY ACTIONS                                        │
-│  1. Add testimonials (+15 points)                           │
-│  2. Include pricing comparison (+10 points)                 │
-│  3. Add schema markup (+5 points)                           │
+│  1. Add real testimonials, if you have them                 │
+│  2. Make the stated plan differences explicit               │
+│  3. Add schema markup                                       │
 │                                                             │
 └─────────────────────────────────────────────────────────────┘
 ```

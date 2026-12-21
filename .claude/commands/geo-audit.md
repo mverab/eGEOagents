@@ -16,17 +16,16 @@ Analysis-only mode. Scores content and identifies gaps without rewriting.
 0. **Validate MCPs** - Run `validation-doctor`; if missing, provide setup snippets
 1. **Extract** - Get content from URL or file (source of truth). If the target is a local file with frontmatter (YAML/TOML), ignore the frontmatter block when analyzing and scoring.
 2. **Score** - Rate against 10 GEO criteria based on analyzer output
-3. **Rank** - Estimate AI-engine position based on analyzer output (Brave if available)
+3. **Rank** - Simulate the AI-engine position based on analyzer output; Brave-backed when available, otherwise **Low Confidence**
 4. **Report** - Output findings and recommendations
 
 ## Output
 
 Detailed audit report including:
-- Overall GEO score (0-100)
-- Individual criterion scores
+- Individual criterion scores (0-10 each, heuristic; never summed into an overall score)
 - Identified strengths
 - Gap analysis with specific fixes
-- Priority action list
+- Priority action list (only fixes that use facts already on the page; never superlatives or invented urgency)
 - Competitive positioning estimate (Brave-backed; otherwise **Low Confidence**)
 
 ## Example Usage

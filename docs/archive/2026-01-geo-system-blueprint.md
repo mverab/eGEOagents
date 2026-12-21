@@ -1,3 +1,10 @@
+> **Archived 2026-12-21. Historical document, not the current plan.** This is the January 2026
+> design for the first Claude Code version. Parts of it no longer hold: the repository is MIT,
+> so the "$49 Pro Pack" on Gumroad (section 13) is not the current plan; the aggregate "GEO Score"
+> out of 100 was removed in 2.5.0; and urgency or "best/top" framing is no longer recommended,
+> because the fidelity rules reject rewrites that add claims. Current context:
+> `openspec/project.md`. Current gates: `openspec/changes/validate-evidence-loop-roadmap`.
+
 # E-GEO Claude Code System Blueprint
 
 > **Zero-Effort GEO Optimization System for SaaS, B2B & B2C**  

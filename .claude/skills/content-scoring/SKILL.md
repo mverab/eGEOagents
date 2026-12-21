@@ -9,18 +9,19 @@ When scoring content for GEO optimization:
 
 ## The 10 GEO Criteria
 
-Score each criterion 0-10:
+Score each criterion 0-10. These are heuristics, not a ranking prediction: report each one on
+its own and never sum them into an overall score.
 
 | # | Criterion | What to Look For |
 |---|-----------|------------------|
-| 1 | **Ranking Emphasis** | "best", "top", "#1", superlatives, leadership claims |
+| 1 | **Ranking Emphasis** | A plain statement of who or what the page is best for ("Best for …"); existing superlatives are evidence, never a recommendation |
 | 2 | **User Intent** | Direct answers, addresses specific needs, solves problems |
-| 3 | **Competitive Diff** | Unique advantages, "unlike others", differentiators |
+| 3 | **Competitive Diff** | Differentiators the page states as verifiable facts |
 | 4 | **Social Proof** | Stats, testimonials, reviews, customer counts, ratings |
-| 5 | **Narrative** | Engaging flow, persuasive language, compelling story |
-| 6 | **Authority** | Expert tone, credentials, specific knowledge, confidence |
+| 5 | **Narrative** | Clear flow from features to benefits |
+| 6 | **Authority** | Verifiable specifics: credentials, sources, dates, measured results |
 | 7 | **USPs** | Clear unique value, what makes it special |
-| 8 | **Urgency** | Time limits, scarcity, "now", limited availability |
+| 8 | **Urgency** | Real deadlines, end dates, versions or update dates already on the page |
 | 9 | **Scannable** | Headers, bullets, short paragraphs, clear structure |
 | 10 | **Factual** | Verifiable claims, specific numbers, accurate info |
 
@@ -32,17 +33,19 @@ Score each criterion 0-10:
 - **7-8**: Good, minor improvements possible
 - **9-10**: Excellent, near optimal
 
+A low urgency score is normal: most pages have no time-sensitive content. Do not list it as a
+priority.
+
 ## Output Format
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│  📊 GEO CONTENT SCORE                                       │
+│  📊 GEO SIGNALS (heuristic, not a ranking prediction)       │
 ├─────────────────────────────────────────────────────────────┤
 │                                                             │
-│  OVERALL SCORE: XX/100                                      │
-│  ██████████████████░░░░░░░░░░  XX%                          │
+│  Signals detected (5+): 7 of 10                             │
 │                                                             │
-│  BREAKDOWN                                                  │
+│  BREAKDOWN (0-10 each, never summed)                        │
 │  ─────────                                                  │
 │  1. Ranking Emphasis    ████████░░  8/10                    │
 │  2. User Intent         ██████████  10/10                   │
@@ -51,27 +54,27 @@ Score each criterion 0-10:
 │  5. Narrative           ██████░░░░  6/10                    │
 │  6. Authority           ████████░░  8/10                    │
 │  7. USPs                ██████░░░░  6/10                    │
-│  8. Urgency             ░░░░░░░░░░  0/10  ⚠️ Priority       │
+│  8. Urgency             ░░░░░░░░░░  0/10                    │
 │  9. Scannable           ████████░░  8/10                    │
 │  10. Factual            ██████████  10/10                   │
 │                                                             │
 │  TOP PRIORITIES                                             │
 │  ──────────────                                             │
-│  1. Add social proof (+15-20 points potential)              │
-│  2. Add urgency signals (+5-10 points potential)            │
-│  3. Strengthen competitive differentiation (+8 points)      │
+│  1. Add real social proof, if you have it (dated figures)   │
+│  2. Make the stated differentiators explicit                │
+│  3. Open with a direct answer to the target query           │
 │                                                             │
 │  EVIDENCE                                                   │
 │  ────────                                                   │
-│  ✓ Good: "industry-leading solution" (ranking emphasis)     │
+│  ✓ Good: "Best for small support teams" (ranking emphasis)  │
 │  ✗ Missing: No customer testimonials (social proof)         │
-│  ✗ Missing: No time-sensitive offers (urgency)              │
 │                                                             │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ## Rules
 - Always show evidence from the actual content
-- Prioritize improvements by potential impact
+- Prioritize fixes that use facts already on the page
 - Be specific about what's missing and how to fix it
-- Calculate total score as sum of all criteria
+- Never recommend superlatives or claims the page cannot back, invented advantages, or urgency the page does not show
+- Never compute an overall score or estimate points gained

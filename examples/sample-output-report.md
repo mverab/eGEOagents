@@ -1,4 +1,4 @@
-> **Illustrative mock-up, not a real run.** Its scores and claims (e.g. customer counts) were not produced by the pipeline; it only shows the output format. For real `egeo optimize` output, see [docs/examples.md](../docs/examples.md).
+> **Illustrative mock-up, not a real run.** Its scores and claims (e.g. customer counts) were not produced by the pipeline; it only shows the output format, as it was before the fidelity rules (2.5.0). E-GEO no longer reports an aggregate GEO score or adds urgency. For real `egeo optimize` output, see [docs/examples.md](../docs/examples.md).
 
 ┌─────────────────────────────────────────────────────────────┐
 │  🎯 GEO OPTIMIZATION REPORT                                 │

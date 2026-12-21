@@ -49,7 +49,7 @@ For each file:
 
 Summary report with:
 - Files processed
-- Average score improvement
+- Fidelity result per file (passed, rejected, not checked)
 - Top priority fixes across all content
 
 ## Example Usage

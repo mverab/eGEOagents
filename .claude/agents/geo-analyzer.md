@@ -25,18 +25,18 @@ For URLs, extract:
 For files, read and parse the content directly. If the file contains frontmatter (YAML/TOML headers), ignore the frontmatter block when analyzing and scoring the body content.
 
 ### 2. GEO Signal Detection
-Score each of the 10 GEO features (0-10):
+Score each of the 10 GEO features (0-10). The scores are heuristics: report them per feature, never summed into a total.
 
 | Feature | What to Look For |
 |---------|------------------|
-| Ranking emphasis | "best", "top", "#1", superlatives |
+| Ranking emphasis | A plain statement of who or what the page is best for (existing superlatives are evidence, never a recommendation) |
 | User intent | Direct answers to likely questions |
 | Competitive diff | Unique advantages mentioned |
 | Social proof | Numbers, testimonials, reviews |
-| Narrative | Engaging, persuasive flow |
-| Authority | Expert tone, credentials |
+| Narrative | Clear flow from features to benefits |
+| Authority | Verifiable specifics: credentials, sources, dates |
 | USPs | Clear differentiators |
-| Urgency | Time/scarcity elements |
+| Urgency | Real deadlines, end dates, versions or update dates already on the page |
 | Scannable | Headers, bullets, structure |
 | Factual | Verifiable claims |
 
@@ -44,7 +44,11 @@ Score each of the 10 GEO features (0-10):
 For each low-scoring feature, identify:
 - What's missing
 - Where it should be added
-- Example of what good looks like
+- Example of what good looks like, using only facts already in the content
+
+Never recommend adding superlatives or claims the page cannot back ("leading", "#1", "top-rated"),
+invented advantages, or urgency and scarcity the page does not already show. A low urgency score
+is normal and is not a priority action.
 
 ## Output Format
 
@@ -65,7 +69,6 @@ For each low-scoring feature, identify:
     "scannable": 9,
     "factual": 8
   },
-  "total_score": 53,
   "gaps": [
     {
       "feature": "social_proof",
@@ -76,14 +79,15 @@ For each low-scoring feature, identify:
   "strengths": ["Well-structured content", "Clear headings"],
   "priority_actions": [
     "Add social proof elements",
-    "Include competitive differentiators",
-    "Add urgency signals"
+    "Open with a direct answer to the target query",
+    "Make the stated differentiators explicit"
   ]
 }
 ```
 
 ## Rules
 - Be objective and specific in scoring
-- Always provide actionable recommendations
+- Always provide actionable recommendations that the fidelity rules allow
+- Never compute or report a total score
 - Note existing strengths, not just gaps
 - Extract actual content snippets as evidence

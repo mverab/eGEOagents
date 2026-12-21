@@ -11,4 +11,4 @@
 ## 3. Verification
 - [x] 3.1 Full suite; `openspec validate add-release-on-merge --strict`.
 - [x] 3.2 2.5.0 published (tag, GitHub Release, PyPI); done by hand on 2026-12-08, before the workflow was installed.
-- [ ] 3.3 After the next package PR: a 2.5.1 patch is published without manual steps.
+- [x] 3.3 After the next package PR: a 2.5.1 patch is published without manual steps. → 2.5.1 (`d0af415`, after #101) and 2.5.2 (`fc2664e`, after #114) were bumped by `github-actions[bot]`; PyPI served 2.5.2 on 2026-12-21.

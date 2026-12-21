@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Analyzer advice (`egeo optimize` report, `analysis.json`, the URL audit's feature recommendations) now asks only for what the fidelity rules accept. `ranking_emphasis` asks who the page is best for instead of "Frame the content as a top/leading choice"; `competitive_diff` asks to make stated differences explicit, not to invent advantages; `narrative` and `authority` ask for a clear flow and verifiable specifics instead of "persuasive" and "confident" phrasing; `urgency` asks only for real dates already on the page and says never to invent scarcity. `urgency` is no longer one of the three priority actions. Feature ids, scores and output fields are unchanged (openspec `update-align-agent-instructions-with-fidelity`).
+- Claude Code workflow (`.claude/`): the `geo-rewriter` agent follows the CLI's fidelity rules (no link, number, table row or code block lost or added; no claim term such as "best", "#1", "leading" added; no invented features or urgency) and lists missing evidence instead of inserting placeholders. `/geo` and `/geo:optimize` run `egeo.fidelity.check_fidelity` on the rewrite, allow one repair attempt and save a rewrite that still fails to `geo-output/rejected/`; without `egeo` installed the report says "Fidelity: not checked". The analyzer agent, `content-scoring` skill, `geo-optimizer` output style and the `/geo:audit`, `/geo:report` and `/geo:batch` commands no longer show an aggregate score out of 100, a ranking-potential percentage or point estimates, and no longer recommend urgency or "best/top" framing.
+
 ## [2.5.2] - 2026-12-18
 
 ### Fixed
