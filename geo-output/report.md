@@ -1,3 +1,5 @@
+> **Legacy sample (January 2025), kept for history.** It was produced before the fidelity rules (2.5.0) and shows patterns E-GEO no longer recommends: an aggregate GEO score, a "#1" headline and a "Limited-Time Pricing" section. The `egeo` CLI and the `/geo` commands now reject a rewrite that adds a claim the original never made. For real `egeo optimize` output, see [docs/examples.md](../docs/examples.md).
+
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │  🎯 E-GEO AUDIT & OPTIMIZATION REPORT                       │

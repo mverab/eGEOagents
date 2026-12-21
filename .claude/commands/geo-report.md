@@ -24,12 +24,13 @@ Compile a premium PDF-ready report from analysis data.
 Generated: [date]
 
 ## Executive Summary
-- Overall Score: XX/100
-- Estimated Ranking Improvement: +X positions
+- Signals detected: N of 10 (heuristic, not a ranking score)
+- Fidelity: passed | rejected (see `geo-output/rejected/`) | not checked
+- Simulated rank: #X → #Y (low confidence unless backed by collector data)
 - Priority Actions: X items
 
-## Score Breakdown
-[Visual breakdown of all criteria]
+## Signal Breakdown
+[Each criterion 0-10, no total]
 
 ## Content Analysis
 [Detailed findings]

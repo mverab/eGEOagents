@@ -54,19 +54,24 @@ GEO_FEATURES: List[str] = [
     "factual",
 ]
 
-# Human-readable remediation copy used when a feature scores low.
+# Human-readable remediation copy used when a feature scores low. It asks only for what the
+# fidelity rules (egeo.fidelity) accept: no claim terms, no invented advantages, no invented urgency.
 _RECOMMENDATIONS: Dict[str, str] = {
-    "ranking_emphasis": "Frame the content as a top/leading choice (e.g. 'best for ...').",
+    "ranking_emphasis": "Say plainly who the page is best for ('Best for ...'). Add no superlative the page cannot back.",
     "user_intent": "Open by directly answering the user's likely question or use case.",
-    "competitive_diff": "Call out concrete advantages over typical alternatives (no competitor names needed).",
+    "competitive_diff": "Make explicit the differences the page already states. Do not invent advantages.",
     "social_proof": "Add trust signals: customer counts, ratings, or testimonials (never fabricated).",
-    "narrative": "Tighten the flow into a persuasive, benefit-led story.",
-    "authority": "Add expert, confident phrasing and verifiable credentials or specifics.",
+    "narrative": "Tighten the flow so each benefit follows from a stated feature.",
+    "authority": "Add verifiable specifics: credentials, sources, dates, measured results.",
     "usps": "Make the unique selling points explicit and scannable as bullets.",
-    "urgency": "Add a genuine urgency or scarcity signal where appropriate.",
+    "urgency": "Mention only a real deadline, end date, version or update date already on the page. Never invent scarcity.",
     "scannable": "Add headings, bullet lists, and short paragraphs for easy parsing.",
     "factual": "Keep concrete, verifiable facts (numbers, units) and avoid vague hype.",
 }
+
+# Scored and reported, but never picked as a priority action: most pages rightly have no
+# time-sensitive content, and urgency a page does not already show would be invented.
+_NOT_PRIORITIZED = frozenset({"urgency"})
 
 
 @dataclass
@@ -207,7 +212,7 @@ class Analyzer:
             if scores[feat] < 5
         ]
         strengths = [feat for feat in GEO_FEATURES if scores[feat] >= 7]
-        priority = sorted(GEO_FEATURES, key=lambda f: scores[f])[:3]
+        priority = sorted((f for f in GEO_FEATURES if f not in _NOT_PRIORITIZED), key=lambda f: scores[f])[:3]
         priority_actions = [_RECOMMENDATIONS[f] for f in priority]
 
         return AnalysisResult(

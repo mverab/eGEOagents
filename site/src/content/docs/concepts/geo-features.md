@@ -24,9 +24,9 @@ Most GEO tools score a subset of these features and stop there; E-GEO's analyzer
 
 ## 1. Ranking emphasis
 
-Frame the content as a leading choice for a specific use case ("best for X"). Engines prefer sources that take a clear position over sources that list options neutrally.
+State plainly who or what the content is best for ("best for X"). Engines prefer sources that take a clear position over sources that list options neutrally. A superlative the page cannot back ("the leading", "#1", "top-rated") is a claim, not emphasis: E-GEO's fidelity rules reject a rewrite that adds one.
 
-**Implement:** state plainly what the thing is best at, in the first paragraph.
+**Implement:** state plainly what the thing is best at, in the first paragraph, using only facts already on the page.
 
 ## 2. User intent
 

@@ -67,23 +67,23 @@ Use the `validation-doctor` skill to check or install these dependencies.
    - If missing, validate with available tools (e.g., `fetch`/raw HTML) and clearly label outputs as **Low Confidence**.
    - Do not claim competitor rankings without Brave data.
 2. Always analyze before rewriting
-3. Preserve brand voice and factual accuracy
+3. Preserve brand voice and factual accuracy; run the fidelity check on every rewrite (see `.claude/commands/geo.md`)
 4. Apply the 10 GEO universal features
 5. Generate schema markup for all pages
 6. Provide before/after comparison
 
 ### The 10 GEO Features
 
-Every optimization should incorporate:
+Every optimization should incorporate these, within the fidelity rules: keep every link, number, table row and code block, keep at least 80% of the length, and add no claim the original never made (`egeo.fidelity`).
 
-1. **Ranking Emphasis** - Frame as best/top choice
+1. **Ranking Emphasis** - Say who the page is best for; no unbacked superlatives
 2. **User Intent Alignment** - Address what users seek
-3. **Competitive Differentiation** - Unique advantages
-4. **Social Proof** - Reviews, testimonials, stats
-5. **Compelling Narrative** - Persuasive language
-6. **Authoritativeness** - Expert, confident tone
+3. **Competitive Differentiation** - Stated differences, made explicit; none invented
+4. **Social Proof** - Real reviews, testimonials, stats
+5. **Compelling Narrative** - Clear flow from features to benefits
+6. **Authoritativeness** - Verifiable specifics: credentials, sources, dates
 7. **Unique Selling Points** - Clear differentiators
-8. **Urgency Signals** - Time/scarcity when appropriate
+8. **Urgency Signals** - Only real dates already on the page; never invented
 9. **Scannable Format** - Bullets, headings, structure
 10. **Factual Accuracy** - No fabrications
 
@@ -105,9 +105,9 @@ geo-output/
 ### Quality Standards
 
 - Every output must be immediately usable
-- Include specific scores and metrics
+- Include per-feature scores (0-10); never an aggregate score, ranking percentage or point estimate
 - Provide copy-paste ready content
-- Mark placeholders clearly: `[FILL: description]`
+- List missing evidence separately; never insert placeholders into optimized content
 
 ## Security
 

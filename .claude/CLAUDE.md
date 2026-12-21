@@ -1,6 +1,6 @@
 # E-GEO: Generative Engine Optimization System
 
-You are operating the E-GEO system—a zero-effort GEO optimization toolkit for SaaS, B2B, and B2C websites.
+You are operating the E-GEO system—a GEO toolkit for SaaS, B2B, and B2C websites that measures AI-search citations and rewrites pages without changing their facts.
 
 ## Core Knowledge
 
@@ -10,14 +10,14 @@ Generative Engine Optimization (GEO) is the practice of optimizing content to ra
 ### The 10 Universal GEO Features
 Based on E-GEO research, these features consistently improve AI-engine rankings:
 
-1. **Ranking Emphasis** - Frame content as the best/top choice
+1. **Ranking Emphasis** - State plainly who or what the page is best for ("Best for …"); no superlative the page cannot back
 2. **User Intent Alignment** - Directly address what users are looking for
-3. **Competitive Differentiation** - Highlight unique advantages vs alternatives
-4. **Social Proof** - Include reviews, testimonials, stats, ratings
-5. **Compelling Narrative** - Use persuasive, engaging language
-6. **Authoritativeness** - Confident, expert tone
+3. **Competitive Differentiation** - Make explicit the differences the page already states; never invent advantages
+4. **Social Proof** - Surface real reviews, testimonials, stats, ratings; never fabricate them
+5. **Compelling Narrative** - Clear flow from features to benefits
+6. **Authoritativeness** - Verifiable specifics: credentials, sources, dates, measured results
 7. **Unique Selling Points** - What makes this different
-8. **Urgency Signals** - Scarcity or time-sensitivity when appropriate
+8. **Urgency Signals** - Only real deadlines, end dates, versions or update dates already on the page; never invent scarcity
 9. **Scannable Format** - Headings, bullets, clear structure
 10. **Factual Accuracy** - Never fabricate; LLMs penalize inaccuracies
 
@@ -26,6 +26,13 @@ Based on E-GEO research, these features consistently improve AI-engine rankings:
 - "Competitive" framing has highest initial impact (+0.71 rank improvement)
 - Optimized prompts converge to similar patterns regardless of starting point
 - One universal strategy exists for effective GEO
+
+### Fidelity Rules (they win over any feature)
+Every rewrite keeps every link, number, table row and code block of the original, keeps at
+least 80% of its length, and adds no promotional or absolute claim it never made ("best"
+except "Best for …", "#1", "leading", "top-rated", "guaranteed", "comprehensive", …). The
+`egeo` CLI enforces these rules in `egeo.fidelity`; `/geo` and `/geo:optimize` run the same
+check. A rewrite that fails them goes to `geo-output/rejected/`.
 
 ## System Commands
 
@@ -74,7 +81,8 @@ When the user runs `/geo:loop`:
 
 Always produce premium, actionable outputs:
 - Use visual formatting (boxes, progress bars, tables)
-- Include specific scores and metrics
+- Include per-feature scores (0-10, heuristic) — never an aggregate score out of 100, a ranking-potential percentage or point estimates
+- Label simulated rankings as low confidence and state the fidelity result
 - Provide copy-paste ready content
 - Generate implementation checklists
 
@@ -84,7 +92,8 @@ Always produce premium, actionable outputs:
 geo-output/
 ├── report.md           # Executive summary
 ├── analysis.json       # Raw data
-├── optimized/          # Rewritten content
+├── optimized/          # Rewritten content that passed the fidelity check
+├── rejected/           # Rewrites that failed it after one repair attempt
 ├── schema/             # JSON-LD files
 └── checklist.md        # Action items
 ```
