@@ -9,9 +9,12 @@ A rewrite may change wording, order and emphasis. It may NOT change facts. The r
 - ``number_removed:<n>``     : a normalized number in the original is missing from the rewrite.
 - ``number_added:<n>``       : a normalized number in the rewrite is not in the original.
 - ``claim_added:<term>``     : a promotional or absolute claim term (``CLAIM_TERMS``) appears in the
-                               rewrite and nowhere in the original. "Best for ..." (intent fit) is
-                               not a claim. Terms only, never meaning: a new feature such as
-                               "real-time" is not caught.
+                               rewrite and nowhere in the original. The terms include urgency and
+                               scarcity phrases that assert a time or stock limit ("limited time",
+                               "while supplies last", "por tiempo limitado"). "Best for ..." (intent
+                               fit), calls to action ("Start today") and bare "now" / "today" /
+                               "limited" are not claims. Terms only, never meaning: a new feature
+                               such as "real-time" is not caught.
 - ``table_rows_decreased``   : fewer table rows (lines whose stripped form starts with ``|``).
 - ``code_block_changed``     : the tuple of fenced code blocks (exact text, in order) differs.
 - ``too_short`` / ``too_long``: rewrite/original word ratio < min_ratio or > max_ratio. Only
@@ -128,6 +131,29 @@ CLAIM_TERMS = (
     ("revolucionario", _B + r"revolucionari[oa]s?" + _E),
     ("inigualable", _B + r"(?:inigualables?|insuperables?|incomparables?)" + _E),
     ("de vanguardia", _B + r"de\s+vanguardia" + _E),
+    # Urgency and scarcity: an invented time or stock limit is a claim about the offer
+    # (openspec update-fidelity-flag-added-urgency). Bare "now", "today", "soon", "limited" and
+    # calls to action ("Start today", "Get started now") assert no limit and are left out.
+    ("limited time", _B + r"limited[\s-]time" + _E),
+    ("limited supply", _B + r"limited\s+(?:offer|availability|stock|supply|spots|seats|places)" + _E),
+    ("act now", _B + r"act\s+(?:now|fast|quickly|today)" + _E),
+    ("hurry", _B + r"hurry" + _E),
+    ("while supplies last", _B + r"while\s+(?:(?:supplies|stocks?)\s+last|it\s+lasts)" + _E),
+    ("last chance", _B + r"last\s+chance" + _E),
+    ("ends soon", _B + r"(?:ends?|ending)\s+soon" + _E),
+    ("today only", _B + r"(?:(?:today|tonight)\s+only|only\s+(?:today|tonight)(?!['’]s))" + _E),
+    ("selling fast", _B + r"selling\s+(?:fast|out)" + _E),
+    ("don't miss out", _B + r"(?:don['’]t|do\s+not)\s+miss\s+out" + _E),
+    ("before it's too late", _B + r"before\s+it['’]?s\s+too\s+late" + _E),
+    ("tiempo limitado", _B + r"tiempo\s+limitado" + _E),
+    ("oferta limitada", _B + r"(?:oferta|plazas|unidades|disponibilidad|existencias)\s+limitadas?" + _E),
+    ("últimas unidades", _B + r"[uú]ltimas\s+(?:unidades|plazas)" + _E),
+    ("última oportunidad", _B + r"[uú]ltima\s+oportunidad" + _E),
+    ("solo hoy", _B + r"s[oó]lo\s+(?:por\s+)?hoy" + _E),
+    ("date prisa", _B + r"(?:d[aá]te\s+prisa|apres[uú]rate)" + _E),
+    ("no te lo pierdas", _B + r"no\s+te\s+lo\s+pierdas" + _E),
+    ("hasta agotar existencias", _B + r"hasta\s+agotar\s+(?:existencias|stock)" + _E),
+    ("termina pronto", _B + r"(?:termina|acaba|finaliza)\s+pronto" + _E),
 )
 _CLAIM_RES = tuple((label, _re.compile(rx, _re.IGNORECASE)) for label, rx in CLAIM_TERMS)
 

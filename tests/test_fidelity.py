@@ -266,3 +266,78 @@ def test_removing_arabic_vowel_marks_is_not_a_length_change():
     vocalized = "مُحَمَّد كَتَبَ الدَّرْسَ " * 10
     plain = "محمد كتب الدرس " * 10
     assert check_fidelity(vocalized, plain).violations == ()
+
+
+# Invented urgency and scarcity (openspec update-fidelity-flag-added-urgency).
+
+URGENCY_BASE = "Acme syncs your calendars."
+
+
+@pytest.mark.parametrize("added, label", [
+    ("Limited time offer!", "limited time"),
+    ("A limited-time price.", "limited time"),
+    ("Limited availability.", "limited supply"),
+    ("Only limited seats.", "limited supply"),
+    ("Act now.", "act now"),
+    ("Act fast to save.", "act now"),
+    ("Hurry!", "hurry"),
+    ("Available while supplies last.", "while supplies last"),
+    ("Yours while it lasts.", "while supplies last"),
+    ("Last chance to join.", "last chance"),
+    ("The offer ends soon.", "ends soon"),
+    ("Ending soon.", "ends soon"),
+    ("Today only.", "today only"),
+    ("This price, only today.", "today only"),
+    ("Selling fast.", "selling fast"),
+    ("Don't miss out.", "don't miss out"),
+    ("Don’t miss out.", "don't miss out"),  # typographic apostrophe
+    ("Do not miss out.", "don't miss out"),
+    ("Join before it's too late.", "before it's too late"),
+    ("Oferta por tiempo limitado.", "tiempo limitado"),
+    ("Plazas limitadas.", "oferta limitada"),
+    ("Últimas unidades.", "últimas unidades"),
+    ("Es tu última oportunidad.", "última oportunidad"),
+    ("Solo hoy.", "solo hoy"),
+    ("Sólo por hoy.", "solo hoy"),
+    ("¡Date prisa!", "date prisa"),
+    ("Apresúrate.", "date prisa"),
+    ("No te lo pierdas.", "no te lo pierdas"),
+    ("Hasta agotar existencias.", "hasta agotar existencias"),
+    ("La promoción termina pronto.", "termina pronto"),
+])
+def test_added_urgency_is_a_claim(added, label):
+    result = check_fidelity(URGENCY_BASE, f"{URGENCY_BASE} {added}")
+    assert result.violations == (f"claim_added:{label}",)
+
+
+@pytest.mark.parametrize("original, rewrite", [
+    # A real deadline or stock limit already on the page may stay.
+    ("The offer ends soon. Acme syncs calendars.", "Acme syncs calendars. The offer ends soon."),
+    ("Seats are limited: limited seats for the beta.", "Limited seats for the beta."),
+    ("Oferta por tiempo limitado en Acme.", "Acme: oferta por tiempo limitado."),
+    # Calls to action and bare words assert no limit.
+    (URGENCY_BASE, URGENCY_BASE + " Start today."),
+    (URGENCY_BASE, URGENCY_BASE + " Get started now."),
+    (URGENCY_BASE, URGENCY_BASE + " Sign up today for free."),
+    (URGENCY_BASE, URGENCY_BASE + " Now with dark mode."),
+    (URGENCY_BASE, URGENCY_BASE + " It is limited to five users."),
+    (URGENCY_BASE, URGENCY_BASE + " See today's agenda at a glance."),
+    (URGENCY_BASE, URGENCY_BASE + " We keep only today's events."),
+    (URGENCY_BASE, URGENCY_BASE + " Updates ship soon."),
+    (URGENCY_BASE, URGENCY_BASE + " There is no hurry-free mode."),  # "hurry-free" is not "hurry"
+    (URGENCY_BASE, URGENCY_BASE + " Empieza hoy."),
+    (URGENCY_BASE, URGENCY_BASE + " Ahora con modo oscuro."),
+])
+def test_no_invented_urgency_passes(original, rewrite):
+    assert check_fidelity(original, rewrite).passed, check_fidelity(original, rewrite).violations
+
+
+def test_urgency_in_code_block_or_url_is_ignored():
+    original = "See https://example.com/limited-time-offer for details.\n\n```text\nhurry = true\n```"
+    rewrite = "Details: https://example.com/limited-time-offer.\n\n```text\nhurry = true\n```"
+    assert check_fidelity(original, rewrite).passed
+
+
+def test_invented_stock_count_is_already_a_number_violation():
+    result = check_fidelity(URGENCY_BASE, URGENCY_BASE + " Only 3 left.")
+    assert result.violations == ("number_added:3",)

@@ -90,7 +90,8 @@ def _add_optimize_parser(sub: argparse._SubParsersAction) -> None:
         action="store_true",
         help=(
             "Write the rewrite to optimized/ even if it fails the fidelity rules (links, numbers, "
-            "tables, code blocks, length). Default: a failing rewrite goes to rejected/ instead."
+            "added claims or urgency, tables, code blocks, length). Default: a failing rewrite goes "
+            "to rejected/ instead."
         ),
     )
     p.add_argument("--runtime", default="python", help="Runtime to use (default: python).")

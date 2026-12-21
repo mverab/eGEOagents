@@ -44,6 +44,8 @@ The rewrite goes through the same deterministic fidelity rules as `egeo fix-gaps
 - changes the heading;
 - adds or removes a link;
 - adds or removes a number;
+- adds a promotional or absolute claim the page never made ("industry-leading", "#1", "la mejor");
+- adds urgency or scarcity the page never stated ("limited time", "act now", "por tiempo limitado");
 - drops a table row;
 - changes a code block;
 - changes the length too much.

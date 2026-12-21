@@ -620,6 +620,16 @@ def test_rewrite_withheld_on_added_claim(real_llm_path) -> None:
     assert "after" not in rw
 
 
+def test_rewrite_withheld_on_added_urgency(real_llm_path) -> None:
+    """openspec update-fidelity-flag-added-urgency: invented urgency withholds the rewrite."""
+    llm = FakeLLM(reply=lambda user: _section_from_prompt(user).rstrip() + " Limited time offer, act now.")
+    report = run(FakeNet(site(page_html())), llm_factory=lambda t: llm)
+    rw = report["rewrite"]
+    assert rw["status"] == "withheld_fidelity"
+    assert {"claim_added:act now", "claim_added:limited time"} <= set(rw["violations"])
+    assert "after" not in rw
+
+
 def test_no_candidate_makes_no_llm_call(real_llm_path) -> None:
     llm, reserved = FakeLLM(reply="x"), []
     body = "<p>" + BOILER + "</p><h2>Short</h2><p>Too short.</p>"
