@@ -650,4 +650,9 @@ def create_app(
         result = await run_in_threadpool(process_event, event)
         return JSONResponse({"received": True, "result": result})
 
+    from . import api, mcp  # here, not at the top, so the API wiring stays in one block
+    app.include_router(api.build_router(settings=settings, clock=clock, get_db=get_db,
+                                        quotas_for=quota_provider, tracking_allowed=tracking_allowed))
+    app.include_router(mcp.build_router(settings=settings, clock=clock, get_db=get_db,
+                                        quotas_for=quota_provider, tracking_allowed=tracking_allowed))
     return app
