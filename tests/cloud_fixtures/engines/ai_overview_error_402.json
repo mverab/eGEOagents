@@ -1,0 +1,5 @@
+{
+  "code": "insufficient_credits",
+  "message": "Your balance is not enough for this request. Top up to continue.",
+  "data": null
+}

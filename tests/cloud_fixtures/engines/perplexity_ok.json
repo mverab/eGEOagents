@@ -1,0 +1,68 @@
+{
+  "id": "3c1f6a2e-8d4b-4f0a-9b7e-2a5c8d1e4f60",
+  "model": "sonar",
+  "created": 1766551320,
+  "object": "chat.completion",
+  "usage": {
+    "prompt_tokens": 9,
+    "completion_tokens": 318,
+    "total_tokens": 327,
+    "search_context_size": "low",
+    "cost": {
+      "input_tokens_cost": 0.0,
+      "output_tokens_cost": 0.0,
+      "request_cost": 0.005,
+      "total_cost": 0.005
+    }
+  },
+  "citations": [
+    "https://www.forbes.com/advisor/business/software/best-crm-small-business/",
+    "https://www.pipedrive.com/en/blog/best-crm-small-business",
+    "https://blog.hubspot.com/sales/small-business-crm",
+    "https://www.reddit.com/r/smallbusiness/comments/1h2k3l4/which_crm_do_you_use/",
+    "https://www.zoho.com/crm/small-business.html"
+  ],
+  "search_results": [
+    {
+      "title": "Best CRM For Small Business Of 2026 – Forbes Advisor",
+      "url": "https://www.forbes.com/advisor/business/software/best-crm-small-business/",
+      "date": "2026-11-02"
+    },
+    {
+      "title": "The 10 best CRMs for small businesses in 2026",
+      "url": "https://www.pipedrive.com/en/blog/best-crm-small-business",
+      "date": "2026-09-18"
+    },
+    {
+      "title": "The Best Small Business CRM Software",
+      "url": "https://blog.hubspot.com/sales/small-business-crm",
+      "date": "2026-10-05"
+    },
+    {
+      "title": "Which CRM do you use? : r/smallbusiness",
+      "url": "https://www.reddit.com/r/smallbusiness/comments/1h2k3l4/which_crm_do_you_use/",
+      "date": "2026-08-27"
+    },
+    {
+      "title": "CRM for Small Business | Zoho CRM",
+      "url": "https://www.zoho.com/crm/small-business.html",
+      "date": null
+    },
+    {
+      "title": "Capsule CRM review",
+      "url": "https://www.techradar.com/reviews/capsule-crm",
+      "date": "2026-07-14"
+    }
+  ],
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "The best CRM for a small business depends on budget and sales process[1]. **Pipedrive** is a strong fit for teams that sell through a visual pipeline[2], while **HubSpot CRM** offers a generous free plan[3]. Many owners on Reddit mention Zoho as the budget pick[4][5]. Capsule is a lightweight alternative worth a look[6]."
+      },
+      "delta": {"role": "assistant", "content": ""}
+    }
+  ]
+}

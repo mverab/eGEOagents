@@ -1,0 +1,24 @@
+{
+  "id": "9b2e4d6f-1a3c-4e5f-8a7b-6c5d4e3f2a10",
+  "model": "sonar",
+  "created": 1766551380,
+  "object": "chat.completion",
+  "usage": {
+    "prompt_tokens": 7,
+    "completion_tokens": 64,
+    "total_tokens": 71,
+    "search_context_size": "low"
+  },
+  "citations": [],
+  "search_results": [],
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "A CRM helps a small business track leads, customers and deals in one place so nothing falls through the cracks."
+      }
+    }
+  ]
+}

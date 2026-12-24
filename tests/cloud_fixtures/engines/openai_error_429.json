@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "Rate limit reached for gpt-4.1-mini in organization org-XXXXXXXXXXXXXXXX on tokens per min (TPM): Limit 200000, Used 199870, Requested 1820. Please try again in 506ms.",
+    "type": "tokens",
+    "param": null,
+    "code": "rate_limit_exceeded"
+  }
+}
