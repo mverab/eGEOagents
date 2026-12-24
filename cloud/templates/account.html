@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Account · {{ app_name }}{% endblock %}
+{% block content %}
+<h1>Account</h1>
+<p>Signed in as <strong>{{ account.email }}</strong>.</p>
+{% include "_quota.html" %}
+
+<section>
+  <h2>Your data</h2>
+  <p><a href="/account/export">Download all your data (JSON)</a></p>
+</section>
+
+<section class="danger-zone">
+  <h2>Delete account</h2>
+  <p>This removes your projects, their history and your API tokens{% if billing_enabled %}, and cancels your subscription{% endif %}. It cannot be undone.</p>
+  <form method="post" action="/account/delete" class="stack narrow">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="confirm_email">Type your email address to confirm</label>
+    <input id="confirm_email" name="confirm_email" type="email" required autocomplete="off">
+    <button type="submit" class="danger">Delete my account</button>
+  </form>
+</section>
+{% endblock %}

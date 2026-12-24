@@ -31,7 +31,8 @@ this one); fixtures in `tests/cloud_fixtures/`.
   ```
 
   The default transport uses `urllib.request` (no extra dependency).
-- App-only dependencies: `fastapi`, `jinja2`, `python-multipart`, `httpx` (tests).
+- App-only dependencies: `fastapi`, `jinja2`, `uvicorn`; `httpx` for tests. Forms are parsed
+  with the standard library (no `python-multipart`).
   No Stripe or OpenAI SDKs; the APIs are called over HTTPS with the transport.
 - Money is stored as integer cents or float USD estimates named `*_usd`.
 - Times are UTC ISO-8601 strings in the database.
@@ -77,3 +78,22 @@ class SubscriptionState:
 def apply_event(event: Dict[str, Any], current: Optional[SubscriptionState], *, now: str) -> Optional[SubscriptionState]
 def tracking_allowed(state: Optional[SubscriptionState], *, now: str, grace_days: int = 7, billing_enabled: bool = True) -> bool
 ```
+
+## Run it locally
+
+```bash
+pip install -r requirements.txt -r cloud/requirements.txt
+python -m cloud
+```
+
+Open http://127.0.0.1:8000, enter any email, and copy the sign-in link from the log
+(the console mailer prints it). Billing stays off without the Stripe variables.
+
+| Variable | Default | What |
+|---|---|---|
+| `EGEO_CLOUD_DB` | `egeo-cloud.sqlite3` | SQLite file |
+| `EGEO_CLOUD_BASE_URL` | `http://localhost:8000` | Public URL; `https://` turns on Secure cookies and HSTS |
+| `EGEO_CLOUD_APP_NAME` | `E-GEO Cloud` | Name in pages and emails |
+| `EGEO_CLOUD_MAILER` | `console` | `console` or `smtp` |
+| `EGEO_CLOUD_MAIL_FROM`, `EGEO_CLOUD_SMTP_HOST`, `EGEO_CLOUD_SMTP_PORT`, `EGEO_CLOUD_SMTP_USER`, `EGEO_CLOUD_SMTP_PASSWORD` | | SMTP delivery (port 465 = TLS, otherwise STARTTLS) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | | All three turn billing on |

@@ -1,0 +1,401 @@
+"""FastAPI app: email-link sign-in, projects and account pages.
+
+Run locally with ``python -m cloud`` (console mailer, billing off).
+"""
+from __future__ import annotations
+
+import json
+import logging
+import sqlite3
+from pathlib import Path
+from typing import Any, Callable, Dict, Iterator, Mapping, Optional
+from urllib.parse import parse_qsl, quote
+
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from . import account as account_ops
+from . import auth, projects
+from .clock import Clock, iso, utcnow
+from .db import connect, migrate
+from .mailer import Email, Mailer, build_mailer
+from .security import new_token, same
+from .settings import Settings
+
+log = logging.getLogger("egeo.cloud")
+
+HERE = Path(__file__).parent
+SESSION_COOKIE = "egeo_session"
+CSRF_COOKIE = "egeo_csrf"
+MAX_FORM_BYTES = 64_000
+
+# Pro plan quotas (openspec/changes/add-hosted-app/design.md, decision 1). Billing
+# decides who gets them; with billing off every account does.
+DEFAULT_QUOTAS: Mapping[str, int] = {
+    "projects": 3,
+    "prompts": 50,
+    "engines": 4,
+    "manual_runs_per_month": 10,
+    "competitors_per_project": 5,
+    "fixes_per_month": 20,
+    "history_days": 365,
+}
+
+QuotaProvider = Callable[[sqlite3.Connection, str], Mapping[str, int]]
+
+CSP = (
+    "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
+    "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+)
+
+
+class LoginRequired(Exception):
+    def __init__(self, next_path: str = "") -> None:
+        self.next_path = next_path
+
+
+class CSRFFailed(Exception):
+    pass
+
+
+def create_app(
+    settings: Optional[Settings] = None,
+    *,
+    mailer: Optional[Mailer] = None,
+    clock: Clock = utcnow,
+    quotas_for: Optional[QuotaProvider] = None,
+) -> FastAPI:
+    settings = settings or Settings.from_env()
+    mailer = mailer or build_mailer(settings)
+    quota_provider: QuotaProvider = quotas_for or (lambda conn, account_id: DEFAULT_QUOTAS)
+
+    boot = connect(settings.db_path)
+    try:
+        migrate(boot)
+    finally:
+        boot.close()
+
+    app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.settings, app.state.mailer, app.state.clock = settings, mailer, clock
+    templates = Jinja2Templates(directory=str(HERE / "templates"))
+    templates.env.globals.update(app_name=settings.app_name, billing_enabled=settings.billing_enabled)
+    app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
+
+    # ---- plumbing -------------------------------------------------------------------
+
+    def get_db() -> Iterator[sqlite3.Connection]:
+        conn = connect(settings.db_path)
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    def current_account(request: Request, db: sqlite3.Connection = Depends(get_db)) -> Optional[sqlite3.Row]:
+        return auth.account_for_session(db, request.cookies.get(SESSION_COOKIE), clock())
+
+    def require_account(request: Request, account: Optional[sqlite3.Row] = Depends(current_account)) -> sqlite3.Row:
+        if account is None:
+            path = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+            raise LoginRequired(path if request.method == "GET" else "")
+        return account
+
+    async def checked_form(request: Request) -> Dict[str, str]:
+        """Parse a urlencoded form (the only kind the app's pages send) and check its CSRF token."""
+        if not request.headers.get("content-type", "").startswith("application/x-www-form-urlencoded"):
+            raise CSRFFailed()
+        body = await request.body()
+        if len(body) > MAX_FORM_BYTES:
+            raise CSRFFailed()
+        form: Dict[str, str] = {}
+        for key, value in parse_qsl(body.decode("utf-8", "replace"), keep_blank_values=True, max_num_fields=200):
+            form.setdefault(key, value)
+        if not same(form.get("csrf", ""), request.cookies.get(CSRF_COOKIE, "")):
+            raise CSRFFailed()
+        return form
+
+    def render(request: Request, name: str, status: int = 200, **context: Any) -> Response:
+        csrf = request.cookies.get(CSRF_COOKIE) or new_token(16)
+        context.setdefault("account", None)
+        response = templates.TemplateResponse(request, name, {"csrf": csrf, **context}, status_code=status)
+        if request.cookies.get(CSRF_COOKIE) != csrf:
+            response.set_cookie(
+                CSRF_COOKIE, csrf, httponly=True, samesite="lax", secure=settings.secure_cookies, path="/"
+            )
+        return response
+
+    def redirect(path: str) -> RedirectResponse:
+        return RedirectResponse(path, status_code=303)
+
+    @app.exception_handler(LoginRequired)
+    async def _login_required(request: Request, exc: LoginRequired) -> Response:
+        target = "/login" + (f"?next={quote(exc.next_path, safe='')}" if exc.next_path else "")
+        return redirect(target)
+
+    @app.exception_handler(CSRFFailed)
+    async def _csrf_failed(request: Request, exc: CSRFFailed) -> Response:
+        return render(
+            request, "message.html", 403, title="Form expired",
+            message="This form expired. Go back, reload the page and try again.",
+        )
+
+    @app.exception_handler(projects.NotFound)
+    async def _not_found(request: Request, exc: projects.NotFound) -> Response:
+        return render(request, "message.html", 404, title="Not found", message="That project does not exist.")
+
+    @app.middleware("http")
+    async def _security_headers(request: Request, call_next: Callable[..., Any]) -> Response:
+        response = await call_next(request)
+        headers = response.headers
+        headers.setdefault("X-Content-Type-Options", "nosniff")
+        headers.setdefault("X-Frame-Options", "DENY")
+        headers.setdefault("Referrer-Policy", "same-origin")
+        headers.setdefault("Content-Security-Policy", CSP)
+        if not request.url.path.startswith("/static/"):
+            headers.setdefault("Cache-Control", "no-store")
+        if settings.secure_cookies:
+            headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+        return response
+
+    # ---- health and home ---------------------------------------------------------------
+
+    @app.get("/healthz")
+    def healthz(db: sqlite3.Connection = Depends(get_db)) -> Dict[str, str]:
+        db.execute("SELECT 1").fetchone()
+        return {"status": "ok"}
+
+    @app.get("/")
+    def home(account: Optional[sqlite3.Row] = Depends(current_account)) -> Response:
+        return redirect("/projects" if account else "/login")
+
+    # ---- sign-in -------------------------------------------------------------------------
+
+    @app.get("/login")
+    def login_page(request: Request, next: str = "", account: Optional[sqlite3.Row] = Depends(current_account)) -> Response:
+        if account:
+            return redirect(auth.safe_next_path(next) or "/projects")
+        return render(request, "login.html", next=auth.safe_next_path(next) or "")
+
+    @app.get("/signup")
+    def signup_page(request: Request, url: str = "", account: Optional[sqlite3.Row] = Depends(current_account)) -> Response:
+        target = "/projects/new"
+        if url:
+            try:
+                target += "?domain=" + quote(projects.clean_domain(url), safe="")
+            except projects.InvalidInput:
+                pass
+        if account:
+            return redirect(target)
+        return render(request, "login.html", next=target, signup=True)
+
+    @app.post("/login")
+    def login_submit(
+        request: Request, form: Dict[str, str] = Depends(checked_form), db: sqlite3.Connection = Depends(get_db)
+    ) -> Response:
+        next_path = auth.safe_next_path(form.get("next")) or ""
+        email = auth.normalize_email(form.get("email", ""))
+        if email is None:
+            return render(request, "login.html", 400, next=next_path, email=form.get("email", ""),
+                          error="Enter a valid email address.")
+        try:
+            token = auth.create_login_token(db, email, clock(), next_path or None)
+        except auth.TooManyRequests:
+            return render(request, "login.html", 429, next=next_path, email=email,
+                          error="Too many sign-in links for this address. Try again in an hour.")
+        link = settings.url("/login/verify?token=" + quote(token, safe=""))
+        try:
+            mailer.send(Email(
+                to=email,
+                subject=f"Your sign-in link for {settings.app_name}",
+                text=(
+                    f"Sign in to {settings.app_name}:\n\n{link}\n\n"
+                    "The link works once and expires in 15 minutes.\n"
+                    "If you did not ask for it, you can ignore this email.\n"
+                ),
+            ))
+        except Exception:  # noqa: BLE001 - any delivery failure gets the same message
+            log.exception("sign-in email to %s failed", email)
+            return render(request, "login.html", 503, next=next_path, email=email,
+                          error="We could not send the email. Try again in a few minutes.")
+        return render(request, "login_sent.html", email=email)
+
+    @app.get("/login/verify")
+    def verify_page(request: Request, token: str = "", db: sqlite3.Connection = Depends(get_db)) -> Response:
+        if not auth.login_token_is_valid(db, token, clock()):
+            response = render(request, "login.html", 400,
+                              error="This sign-in link has expired or was already used. Ask for a new one.")
+        else:
+            response = render(request, "verify.html", token=token)
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @app.post("/login/verify")
+    def verify_submit(
+        request: Request, form: Dict[str, str] = Depends(checked_form), db: sqlite3.Connection = Depends(get_db)
+    ) -> Response:
+        now = clock()
+        result = auth.consume_login_token(db, form.get("token", ""), now)
+        if result is None:
+            return render(request, "login.html", 400,
+                          error="This sign-in link has expired or was already used. Ask for a new one.")
+        account_id, next_path = result
+        session = auth.create_session(db, account_id, now)
+        response = redirect(auth.safe_next_path(next_path) or "/projects")
+        response.set_cookie(
+            SESSION_COOKIE, session, max_age=int(auth.SESSION_TTL.total_seconds()),
+            httponly=True, samesite="lax", secure=settings.secure_cookies, path="/",
+        )
+        return response
+
+    @app.post("/logout")
+    def logout(request: Request, form: Dict[str, str] = Depends(checked_form),
+               db: sqlite3.Connection = Depends(get_db)) -> Response:
+        auth.delete_session(db, request.cookies.get(SESSION_COOKIE))
+        response = redirect("/login")
+        response.delete_cookie(SESSION_COOKIE, path="/")
+        return response
+
+    # ---- projects ------------------------------------------------------------------------
+
+    def quotas(db: sqlite3.Connection, account: sqlite3.Row) -> Mapping[str, int]:
+        return quota_provider(db, account["id"])
+
+    @app.get("/projects")
+    def projects_page(request: Request, account: sqlite3.Row = Depends(require_account),
+                      db: sqlite3.Connection = Depends(get_db)) -> Response:
+        return render(request, "projects.html", account=account,
+                      projects=projects.list_projects(db, account["id"]),
+                      usage=projects.usage_summary(db, account["id"]), quotas=quotas(db, account))
+
+    @app.get("/projects/new")
+    def new_project_page(request: Request, domain: str = "", account: sqlite3.Row = Depends(require_account),
+                         db: sqlite3.Connection = Depends(get_db)) -> Response:
+        return render(request, "project_new.html", account=account, values={"domain": domain},
+                      usage=projects.usage_summary(db, account["id"]), quotas=quotas(db, account))
+
+    @app.post("/projects")
+    def create_project(request: Request, form: Dict[str, str] = Depends(checked_form),
+                       account: sqlite3.Row = Depends(require_account),
+                       db: sqlite3.Connection = Depends(get_db)) -> Response:
+        try:
+            project_id = projects.create_project(
+                db, account["id"], name=form.get("name", ""), domain=form.get("domain", ""),
+                brand_terms=form.get("brand_terms", ""), quotas=quotas(db, account), now=clock(),
+            )
+        except (projects.InvalidInput, projects.QuotaExceeded) as exc:
+            status = 403 if isinstance(exc, projects.QuotaExceeded) else 400
+            return render(request, "project_new.html", status, account=account, values=form, error=str(exc),
+                          usage=projects.usage_summary(db, account["id"]), quotas=quotas(db, account))
+        return redirect(f"/projects/{project_id}")
+
+    def project_page(request: Request, db: sqlite3.Connection, account: sqlite3.Row, project_id: str,
+                     status: int = 200, error: str = "", notice: str = "") -> Response:
+        project = projects.get_project(db, account["id"], project_id)
+        if project is None:
+            raise projects.NotFound(project_id)
+        return render(request, "project.html", status, account=account, project=project, error=error,
+                      notice=notice, usage=projects.usage_summary(db, account["id"]), quotas=quotas(db, account))
+
+    @app.get("/projects/{project_id}")
+    def project_detail(request: Request, project_id: str, account: sqlite3.Row = Depends(require_account),
+                       db: sqlite3.Connection = Depends(get_db)) -> Response:
+        return project_page(request, db, account, project_id)
+
+    def project_action(request: Request, db: sqlite3.Connection, account: sqlite3.Row, project_id: str,
+                       action: Callable[[], Optional[str]]) -> Response:
+        try:
+            notice = action()
+        except projects.QuotaExceeded as exc:
+            return project_page(request, db, account, project_id, 403, error=exc.message)
+        except projects.InvalidInput as exc:
+            return project_page(request, db, account, project_id, 400, error=str(exc))
+        if notice:
+            return project_page(request, db, account, project_id, notice=notice)
+        return redirect(f"/projects/{project_id}")
+
+    @app.post("/projects/{project_id}/settings")
+    def project_settings(request: Request, project_id: str, form: Dict[str, str] = Depends(checked_form),
+                         account: sqlite3.Row = Depends(require_account),
+                         db: sqlite3.Connection = Depends(get_db)) -> Response:
+        return project_action(request, db, account, project_id, lambda: projects.update_project(
+            db, account["id"], project_id, name=form.get("name", ""), brand_terms=form.get("brand_terms", "")))
+
+    @app.post("/projects/{project_id}/competitors")
+    def add_competitor(request: Request, project_id: str, form: Dict[str, str] = Depends(checked_form),
+                       account: sqlite3.Row = Depends(require_account),
+                       db: sqlite3.Connection = Depends(get_db)) -> Response:
+        def action() -> None:
+            projects.add_competitor(db, account["id"], project_id, form.get("domain", ""),
+                                    quotas=quotas(db, account), now=clock())
+        return project_action(request, db, account, project_id, action)
+
+    @app.post("/projects/{project_id}/competitors/{competitor_id}/delete")
+    def remove_competitor(request: Request, project_id: str, competitor_id: str,
+                          form: Dict[str, str] = Depends(checked_form),
+                          account: sqlite3.Row = Depends(require_account),
+                          db: sqlite3.Connection = Depends(get_db)) -> Response:
+        projects.remove_competitor(db, account["id"], project_id, competitor_id)
+        return redirect(f"/projects/{project_id}")
+
+    @app.post("/projects/{project_id}/prompts")
+    def add_prompts(request: Request, project_id: str, form: Dict[str, str] = Depends(checked_form),
+                    account: sqlite3.Row = Depends(require_account),
+                    db: sqlite3.Connection = Depends(get_db)) -> Response:
+        def action() -> Optional[str]:
+            texts = projects.parse_prompts(form.get("prompts", ""))
+            if not texts:
+                raise projects.InvalidInput("Write at least one prompt, one per line.")
+            added = projects.add_prompts(db, account["id"], project_id, texts,
+                                         quotas=quotas(db, account), now=clock())
+            return None if added else "Those prompts are already in the project."
+        return project_action(request, db, account, project_id, action)
+
+    @app.post("/projects/{project_id}/prompts/{prompt_id}/delete")
+    def remove_prompt(request: Request, project_id: str, prompt_id: str,
+                      form: Dict[str, str] = Depends(checked_form),
+                      account: sqlite3.Row = Depends(require_account),
+                      db: sqlite3.Connection = Depends(get_db)) -> Response:
+        projects.remove_prompt(db, account["id"], project_id, prompt_id)
+        return redirect(f"/projects/{project_id}")
+
+    @app.post("/projects/{project_id}/delete")
+    def delete_project(request: Request, project_id: str, form: Dict[str, str] = Depends(checked_form),
+                       account: sqlite3.Row = Depends(require_account),
+                       db: sqlite3.Connection = Depends(get_db)) -> Response:
+        if not projects.delete_project(db, account["id"], project_id):
+            raise projects.NotFound(project_id)
+        return redirect("/projects")
+
+    # ---- account -------------------------------------------------------------------------
+
+    @app.get("/account")
+    def account_page(request: Request, account: sqlite3.Row = Depends(require_account),
+                     db: sqlite3.Connection = Depends(get_db)) -> Response:
+        return render(request, "account.html", account=account,
+                      usage=projects.usage_summary(db, account["id"]), quotas=quotas(db, account))
+
+    @app.get("/account/export")
+    def account_export(account: sqlite3.Row = Depends(require_account),
+                       db: sqlite3.Connection = Depends(get_db)) -> Response:
+        data = account_ops.export_account(db, account["id"])
+        data["exported_at"] = iso(clock())
+        return JSONResponse(data, headers={"Content-Disposition": 'attachment; filename="egeo-account.json"'})
+
+    @app.post("/account/delete")
+    def account_delete(request: Request, form: Dict[str, str] = Depends(checked_form),
+                       account: sqlite3.Row = Depends(require_account),
+                       db: sqlite3.Connection = Depends(get_db)) -> Response:
+        if (form.get("confirm_email", "").strip().lower()) != account["email"]:
+            return render(request, "account.html", 400, account=account,
+                          usage=projects.usage_summary(db, account["id"]), quotas=quotas(db, account),
+                          error="Type your email address exactly to confirm.")
+        account_ops.delete_account(db, account["id"], cancel_subscription=app.state.cancel_subscription)
+        response = render(request, "message.html", title="Account deleted",
+                          message="Your account and all of its data were deleted.")
+        response.delete_cookie(SESSION_COOKIE, path="/")
+        return response
+
+    # Set by the billing integration; None means there is no subscription to cancel.
+    app.state.cancel_subscription = None
+    return app
