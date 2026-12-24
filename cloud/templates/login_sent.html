@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Check your email · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>Check your email</h1>
+  <p>We sent a sign-in link to <strong>{{ email }}</strong>. It works once and expires in 15 minutes.</p>
+  <p class="muted">Nothing arrived? Check spam, or <a href="/login">ask for another link</a>.</p>
+</section>
+{% endblock %}

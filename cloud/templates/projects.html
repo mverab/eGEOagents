@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Projects · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="row">
+  <h1>Projects</h1>
+  {% if usage.projects < quotas.projects %}<a class="button" href="/projects/new">New project</a>{% endif %}
+</div>
+{% include "_quota.html" %}
+{% if projects %}
+<table>
+  <thead><tr><th>Project</th><th>Domain</th><th>Prompts</th><th>Competitors</th></tr></thead>
+  <tbody>
+  {% for p in projects %}
+    <tr>
+      <td><a href="/projects/{{ p.id }}">{{ p.name }}</a></td>
+      <td>{{ p.domain }}</td>
+      <td>{{ p.prompt_count }}</td>
+      <td>{{ p.competitor_count }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No projects yet. A project is one domain, the competitors you compare it with, and the
+prompts people ask AI engines about your field.</p>
+<p><a class="button" href="/projects/new">Create your first project</a></p>
+{% endif %}
+{% endblock %}

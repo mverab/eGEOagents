@@ -1,0 +1,31 @@
+:root { --fg: #1b1f24; --muted: #5b6470; --line: #d8dde3; --accent: #1f5fbf; --danger: #b42318; --bg: #fff; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+.top, .foot { display: flex; justify-content: space-between; align-items: center; padding: .75rem 1.5rem; border-bottom: 1px solid var(--line); }
+.foot { border-top: 1px solid var(--line); border-bottom: 0; color: var(--muted); font-size: .875rem; justify-content: flex-start; gap: .25rem; }
+.brand { font-weight: 700; color: var(--fg); text-decoration: none; }
+nav { display: flex; gap: 1rem; align-items: center; }
+main { max-width: 960px; margin: 0 auto; padding: 1.5rem; min-height: 70vh; }
+a { color: var(--accent); }
+h1 { font-size: 1.75rem; margin: .25rem 0 1rem; }
+h2 { font-size: 1.2rem; margin-top: 2rem; }
+.narrow { max-width: 480px; }
+.stack { display: flex; flex-direction: column; gap: .5rem; }
+.row { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+form.row { justify-content: flex-start; }
+.inline { display: inline; }
+input, textarea { font: inherit; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 6px; width: 100%; }
+form.row input { width: auto; flex: 1 1 240px; }
+button, .button { font: inherit; padding: .5rem .9rem; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; text-decoration: none; display: inline-block; }
+button.link { background: none; color: var(--accent); padding: 0; }
+button.danger, .button.danger { background: var(--danger); }
+button.link.danger { background: none; color: var(--danger); }
+.danger-zone { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.muted { color: var(--muted); }
+.error { background: #fdecea; color: var(--danger); padding: .6rem .8rem; border-radius: 6px; }
+.notice { background: #eaf2fd; padding: .6rem .8rem; border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line); }
+.list { list-style: none; padding: 0; }
+.list li { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

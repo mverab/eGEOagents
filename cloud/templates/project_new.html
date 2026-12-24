@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}New project · {{ app_name }}{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>New project</h1>
+  {% include "_quota.html" %}
+  <form method="post" action="/projects" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="domain">Domain</label>
+    <input id="domain" name="domain" required placeholder="example.com" value="{{ values.domain or '' }}">
+    <label for="name">Name <span class="muted">(optional)</span></label>
+    <input id="name" name="name" maxlength="80" value="{{ values.name or '' }}">
+    <label for="brand_terms">Brand terms <span class="muted">(optional, comma separated)</span></label>
+    <input id="brand_terms" name="brand_terms" placeholder="Acme, Acme Analytics" value="{{ values.brand_terms or '' }}">
+    <p class="muted">An answer mentions you when it names one of these terms or your domain.</p>
+    <button type="submit">Create project</button>
+  </form>
+</section>
+{% endblock %}

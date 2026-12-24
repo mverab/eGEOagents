@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ project.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="row">
+  <h1>{{ project.name }}</h1>
+  <span class="muted">{{ project.domain }}</span>
+</div>
+{% include "_quota.html" %}
+
+<section>
+  <h2>Prompts</h2>
+  <p class="muted">Questions people ask AI engines about your field. Each one is asked on every engine once a week.</p>
+  {% if project.prompts %}
+  <ul class="list">
+    {% for q in project.prompts %}
+    <li>
+      <span>{{ q.text }}</span>
+      <form method="post" action="/projects/{{ project.id }}/prompts/{{ q.id }}/delete" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="link danger" aria-label="Remove prompt">Remove</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/projects/{{ project.id }}/prompts" class="stack">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="prompts">Add prompts, one per line</label>
+    <textarea id="prompts" name="prompts" rows="4" placeholder="best invoicing software for freelancers"></textarea>
+    <button type="submit">Add prompts</button>
+  </form>
+</section>
+
+<section>
+  <h2>Competitors</h2>
+  <p class="muted">Up to {{ quotas.competitors_per_project }} domains to compare citations and share of voice with.</p>
+  {% if project.competitors %}
+  <ul class="list">
+    {% for c in project.competitors %}
+    <li>
+      <span>{{ c.domain }}</span>
+      <form method="post" action="/projects/{{ project.id }}/competitors/{{ c.id }}/delete" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="link danger" aria-label="Remove competitor">Remove</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if project.competitors|length < quotas.competitors_per_project %}
+  <form method="post" action="/projects/{{ project.id }}/competitors" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="competitor" class="sr-only">Competitor domain</label>
+    <input id="competitor" name="domain" required placeholder="competitor.com">
+    <button type="submit">Add competitor</button>
+  </form>
+  {% endif %}
+</section>
+
+<section>
+  <h2>Settings</h2>
+  <form method="post" action="/projects/{{ project.id }}/settings" class="stack narrow">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label for="name">Name</label>
+    <input id="name" name="name" maxlength="80" value="{{ project.name }}">
+    <label for="brand_terms">Brand terms (comma separated)</label>
+    <input id="brand_terms" name="brand_terms" value="{{ project.brand_terms|join(', ') }}">
+    <button type="submit">Save</button>
+  </form>
+  <form method="post" action="/projects/{{ project.id }}/delete" class="danger-zone">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="danger">Delete project and its history</button>
+  </form>
+</section>
+{% endblock %}

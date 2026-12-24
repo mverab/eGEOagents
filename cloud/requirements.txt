@@ -1,0 +1,6 @@
+# Dependencies of the hosted app (cloud/) only. The egeo package does not need them.
+# The deploy image installs this file; CI gets the same packages from the root requirements.txt.
+fastapi>=0.110          # web app
+uvicorn>=0.29           # ASGI server in deploy/cloud
+jinja2>=3.1             # server-rendered pages
+httpx>=0.27             # fastapi.testclient transport (tests)
