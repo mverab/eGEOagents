@@ -1,0 +1,7 @@
+{
+  "error": {
+    "message": "Invalid API key provided. You can find your API key at https://www.perplexity.ai/settings/api.",
+    "type": "invalid_api_key",
+    "code": 401
+  }
+}
