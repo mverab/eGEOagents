@@ -12,7 +12,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from .clock import iso
-from .dashboard import engine_label, format_rate
+from .dashboard import ENGINE_LABELS, engine_label, format_rate
 from .mailer import Email, Mailer
 from .metrics import citation_rate
 from .runtime import citation_changes, load_analyses
@@ -54,9 +54,13 @@ def compose(conn: sqlite3.Connection, run_id: str, settings: Settings) -> Option
         recent = load_analyses(conn, run["project_id"], run_id=run_id)
         lines.append(f"{run['name']} ({run['domain']}), run of {run['created_at']}:")
         lines.append("")
-        for engine in sorted({a.engine for a in recent}):
+        order = list(ENGINE_LABELS)
+        for engine in sorted({a.engine for a in recent}, key=lambda e: (order.index(e) if e in order else 99, e)):
             rate = citation_rate([a for a in recent if a.engine == engine])
-            lines.append(f"- {engine_label(engine)}: cited in {format_rate(rate)}")
+            if rate.n:
+                lines.append(f"- {engine_label(engine)}: cited in {format_rate(rate)}")
+            else:
+                lines.append(f"- {engine_label(engine)}: no answers this run")
         missing = sum(1 for a in recent if a.missing)
         if missing:
             lines.append(f"- {missing} answers were missing (failed calls) and are not counted.")

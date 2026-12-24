@@ -1,0 +1,16 @@
+[Unit]
+Description=E-GEO Cloud tracking worker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=%h/.local/share/egeo-cloud/cloud.env
+EnvironmentFile=-%h/.local/share/egeo-cloud/secrets.env
+WorkingDirectory=%h/.local/share/egeo-cloud/app
+ExecStart=%h/.local/share/egeo-cloud/venv/bin/python -m cloud worker
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

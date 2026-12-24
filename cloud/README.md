@@ -4,20 +4,24 @@ The hosted app described in `openspec/changes/add-hosted-app/`. MIT like the res
 the repository; self-hostable with your own keys (billing turns off when no Stripe key
 is set). Not part of the PyPI wheel.
 
-## Layout and ownership
+## Layout
 
-| Path | What | 
+| Path | What |
 |---|---|
-| `cloud/app.py`, `cloud/settings.py`, `cloud/db.py`, `cloud/migrations/` | App factory, settings from the environment, SQLite with versioned migrations |
-| `cloud/auth.py`, `cloud/mailer.py` | Email-link sign-in, sessions, CSRF; mailer interface |
-| `cloud/projects.py`, `cloud/templates/` | Projects, competitors, prompts, quotas; server-rendered pages |
-| `cloud/engines/` | One adapter per engine, all returning `EngineAnswer` |
-| `cloud/extract.py`, `cloud/metrics.py` | Citations and mentions from an answer; rates with Wilson intervals |
-| `cloud/billing.py` | Stripe Checkout, Customer Portal, webhook verification, subscription state |
-| `cloud/worker.py` | Scheduled runs, usage caps (later) |
+| `app.py` | FastAPI app: sign-in, projects, dashboard, prompt pages, fixes, billing, account |
+| `settings.py`, `db.py`, `migrations/` | Settings from the environment; SQLite (WAL) with versioned migrations |
+| `auth.py`, `mailer.py`, `security.py` | Email-link sign-in, sessions, CSRF; console or SMTP mail; hashed tokens |
+| `projects.py`, `account.py` | Projects, competitors, prompts, quotas; data export and account deletion |
+| `engines/`, `extract.py`, `metrics.py` | Engine adapters (`EngineAnswer`); citations and mentions; rates with Wilson intervals |
+| `worker.py`, `runtime.py` | Weekly and manual runs, usage caps; wiring (subscriptions, access rules, analyses, worker process) |
+| `dashboard.py`, `notify.py`, `fixes.py` | Dashboard data; digest and alert emails; fixes through the fidelity gate and re-measurement |
+| `billing.py` | Stripe Checkout, Customer Portal, webhook verification, subscription state, quotas |
+| `backup.py`, `__main__.py` | Verified SQLite backups; `python -m cloud web \| worker \| backup` |
+| `templates/`, `static/` | Server-rendered pages and one stylesheet (no JavaScript, no third-party requests) |
 
 Tests live flat in `tests/test_cloud_*.py` (a `tests/cloud/` package would shadow
-this one); fixtures in `tests/cloud_fixtures/`.
+this one); fixtures in `tests/cloud_fixtures/`. Deployment: `deploy/cloud/` and its
+[runbook](../deploy/cloud/README.md).
 
 ## Conventions
 
@@ -83,17 +87,23 @@ def tracking_allowed(state: Optional[SubscriptionState], *, now: str, grace_days
 
 ```bash
 pip install -r requirements.txt -r cloud/requirements.txt
-python -m cloud
+python -m cloud            # web app on http://127.0.0.1:8000
+python -m cloud worker     # in a second terminal: weekly runs, fixes, emails
 ```
 
-Open http://127.0.0.1:8000, enter any email, and copy the sign-in link from the log
-(the console mailer prints it). Billing stays off without the Stripe variables.
+Enter any email on the sign-in page and copy the link from the log (the console mailer
+prints it). Billing stays off without the Stripe variables, so every feature is available.
+Engines turn on when their keys are set; without any, runs are stored as skipped.
+
+The full list of variables, with comments, is [`deploy/cloud/.env.example`](../deploy/cloud/.env.example).
+The main ones:
 
 | Variable | Default | What |
 |---|---|---|
 | `EGEO_CLOUD_DB` | `egeo-cloud.sqlite3` | SQLite file |
 | `EGEO_CLOUD_BASE_URL` | `http://localhost:8000` | Public URL; `https://` turns on Secure cookies and HSTS |
-| `EGEO_CLOUD_APP_NAME` | `E-GEO Cloud` | Name in pages and emails |
-| `EGEO_CLOUD_MAILER` | `console` | `console` or `smtp` |
-| `EGEO_CLOUD_MAIL_FROM`, `EGEO_CLOUD_SMTP_HOST`, `EGEO_CLOUD_SMTP_PORT`, `EGEO_CLOUD_SMTP_USER`, `EGEO_CLOUD_SMTP_PASSWORD` | | SMTP delivery (port 465 = TLS, otherwise STARTTLS) |
+| `EGEO_CLOUD_MAILER` | `console` | `console` or `smtp` (`EGEO_CLOUD_SMTP_*`, `EGEO_CLOUD_MAIL_FROM`) |
+| `OPENAI_API_KEY`, `PERPLEXITY_API_KEY`, `GEMINI_API_KEY`, `GOANYAPI_API_KEY` | | One per engine; an engine is on when its key is set |
+| `TYPESAFE_API_KEY` (+ `OPENAI_API_KEY`) | | Fixes (fidelity judge and rewriter); `GEO_EVAL_MOCK=1` for an offline demo |
+| `EGEO_CLOUD_DAILY_BUDGET_USD`, `EGEO_CLOUD_ACCOUNT_MONTHLY_USD` | `20`, `15` | Cost caps; a run that does not fit is skipped with the reason |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | | All three turn billing on |

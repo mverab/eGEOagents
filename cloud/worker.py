@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from .clock import Clock, iso, utcnow
-from .db import connect, tx
+from .db import connect, migrate, tx
 from .projects import NotFound, QuotaExceeded
 from .security import new_id
 
@@ -286,6 +286,11 @@ def serve(db_path: str, interval_seconds: float = 60.0, **kwargs: Any) -> None:
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
+    boot = connect(db_path)
+    try:
+        migrate(boot)  # the worker may start before the web app; migrations are safe to race
+    finally:
+        boot.close()
     log.info("worker started")
     while not stop.is_set():
         conn = connect(db_path)
