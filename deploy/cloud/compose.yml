@@ -1,0 +1,39 @@
+# Hosted app on the owner VPS. No published ports: the only way in is the
+# Cloudflare Tunnel, which routes app.egeoagents.com to http://web:8000.
+#
+#   cp deploy/cloud/.env.example deploy/cloud/.env   # fill in secrets
+#   docker compose -f deploy/cloud/compose.yml up -d --build
+services:
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/cloud/Dockerfile
+    image: egeo-cloud
+    env_file: .env
+    volumes:
+      - cloud-data:/data
+    restart: unless-stopped
+
+  worker:
+    image: egeo-cloud
+    command: ["python", "-m", "cloud", "worker"]
+    env_file: .env
+    volumes:
+      - cloud-data:/data
+    healthcheck:
+      disable: true
+    depends_on:
+      - web
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:2024.12.2
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  cloud-data:

@@ -8,13 +8,101 @@
 {% include "_quota.html" %}
 
 <section>
+  <div class="row">
+    <h2>Visibility, last {{ overview.window_days }} days</h2>
+    {% if can_track and project.prompts %}
+    <form method="post" action="/projects/{{ project.id }}/run" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" {% if manual_left == 0 %}disabled{% endif %}>Run now ({{ manual_left }} left this month)</button>
+    </form>
+    {% endif %}
+  </div>
+  {% if not can_track %}
+  <p class="notice">Tracking is paused for this account. <a href="/billing">Check your plan</a>.</p>
+  {% endif %}
+  {% if overview.total %}
+  <p class="muted">Answers come from each engine's official API, which can differ from what people see in the apps.
+  Each rate shows how many answers it comes from and a 95% interval. Missing answers (failed calls) are left out.</p>
+  <table>
+    <thead><tr><th>Engine</th><th>Cited</th><th>Cited or mentioned</th><th>Share of voice</th><th>Mean position</th></tr></thead>
+    <tbody>
+    {% for row in overview.rows %}
+      <tr>
+        <td>{{ row.engine }}</td>
+        <td>{{ row.metrics.citation_rate|rate }}</td>
+        <td>{{ row.metrics.visibility_rate|rate }}</td>
+        <td>{{ row.metrics.share_of_voice|rate }}</td>
+        <td>{% if row.metrics.mean_position.n %}{{ "%.1f"|format(row.metrics.mean_position.value) }} (n={{ row.metrics.mean_position.n }}){% else %}no data{% endif %}</td>
+      </tr>
+    {% endfor %}
+      <tr class="total">
+        <td>All engines</td>
+        <td>{{ overview.total.citation_rate|rate }}</td>
+        <td>{{ overview.total.visibility_rate|rate }}</td>
+        <td>{{ overview.total.share_of_voice|rate }}</td>
+        <td>{% if overview.total.mean_position.n %}{{ "%.1f"|format(overview.total.mean_position.value) }} (n={{ overview.total.mean_position.n }}){% else %}no data{% endif %}</td>
+      </tr>
+    </tbody>
+  </table>
+  {% if overview.total.missing %}<p class="muted">{{ overview.total.missing }} missing answers left out.</p>{% endif %}
+
+  {% if overview.trend.points %}
+  <h3>Weekly citation rate</h3>
+  <svg class="trend" viewBox="0 0 {{ overview.trend.width }} {{ overview.trend.height }}" role="img"
+       aria-label="Weekly citation rate of {{ project.domain }} over the last 12 weeks">
+    <line x1="{{ overview.trend.pad }}" y1="{{ overview.trend.height - overview.trend.pad }}"
+          x2="{{ overview.trend.width - overview.trend.pad }}" y2="{{ overview.trend.height - overview.trend.pad }}" stroke="#d8dde3"/>
+    {% for p in overview.trend.points %}
+    <line x1="{{ p.x }}" y1="{{ p.y_low }}" x2="{{ p.x }}" y2="{{ p.y_high }}" stroke="#9fb7de" stroke-width="3"/>
+    {% endfor %}
+    <polyline points="{{ overview.trend.polyline }}" fill="none" stroke="#1f5fbf" stroke-width="2"/>
+    {% for p in overview.trend.points %}
+    <circle cx="{{ p.x }}" cy="{{ p.y }}" r="4" fill="#1f5fbf"><title>{{ p.label }}</title></circle>
+    {% endfor %}
+  </svg>
+  <p class="muted">Bars show the 95% interval for each week.</p>
+  {% endif %}
+
+  {% if overview.competitors %}
+  <h3>Competitors</h3>
+  <table>
+    <thead><tr><th>Domain</th><th>Cited</th><th>Share of voice</th></tr></thead>
+    <tbody>
+    {% for c in overview.competitors %}
+      <tr><td>{{ c.domain }}</td><td>{{ c.citation|rate }}</td><td>{{ c.share|rate }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% else %}
+  <p>No results yet. {% if project.prompts %}The first run starts within a few minutes of adding prompts.{% else %}Add prompts below to start.{% endif %}</p>
+  {% endif %}
+
+  {% if overview.runs %}
+  <h3>Recent runs</h3>
+  <table>
+    <thead><tr><th>Started</th><th>Kind</th><th>Status</th><th>Answers</th></tr></thead>
+    <tbody>
+    {% for r in overview.runs %}
+      <tr>
+        <td>{{ r.created_at }}</td><td>{{ r.kind }}</td>
+        <td>{{ r.status }}{% if r.skip_reason %}: {{ r.skip_reason }}{% endif %}</td>
+        <td>{{ r.answers }}{% if r.missing %} ({{ r.missing }} missing){% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section>
   <h2>Prompts</h2>
   <p class="muted">Questions people ask AI engines about your field. Each one is asked on every engine once a week.</p>
   {% if project.prompts %}
   <ul class="list">
     {% for q in project.prompts %}
     <li>
-      <span>{{ q.text }}</span>
+      <a href="/projects/{{ project.id }}/prompts/{{ q.id }}">{{ q.text }}</a>
       <form method="post" action="/projects/{{ project.id }}/prompts/{{ q.id }}/delete" class="inline">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button type="submit" class="link danger" aria-label="Remove prompt">Remove</button>

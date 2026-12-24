@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ detail.prompt.text }} · {{ app_name }}{% endblock %}
+{% block content %}
+<p><a href="/projects/{{ project.id }}">← {{ project.name }}</a></p>
+<h1>{{ detail.prompt.text }}</h1>
+
+{% if detail.history %}
+<h2>Cited over all runs</h2>
+<table>
+  <thead><tr><th>Engine</th><th>{{ project.domain }} cited</th></tr></thead>
+  <tbody>
+  {% for h in detail.history %}<tr><td>{{ h.engine }}</td><td>{{ h.rate|rate }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if detail.run %}
+<h2>Latest answers ({{ detail.run.finished_at }})</h2>
+{% for a in detail.answers %}
+<article class="answer">
+  <h3>{{ a.engine }}</h3>
+  {% if a.status != "ok" %}
+  <p class="muted">Missing: {{ a.error or "the engine did not answer" }}. Not counted.</p>
+  {% else %}
+  <ul class="tags">
+    {% for d in a.domains %}
+    <li class="{% if d.cited %}cited{% elif d.mentioned %}mentioned{% else %}absent{% endif %}">
+      {{ d.domain }}: {% if d.cited %}cited (position {{ d.first_position }}){% elif d.mentioned %}mentioned, not cited{% else %}not cited{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if a.cited_urls %}
+  <details><summary>{{ a.cited_urls|length }} cited URLs</summary>
+    <ol>{% for u in a.cited_urls %}<li>{{ u }}</li>{% endfor %}</ol>
+  </details>
+  {% endif %}
+  <details><summary>Answer text</summary><p class="answer-text">{{ a.text }}</p></details>
+  {% endif %}
+</article>
+{% endfor %}
+{% else %}
+<p>No answers for this prompt yet.</p>
+{% endif %}
+{% endblock %}

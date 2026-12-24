@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, Mapping, Optional
 from urllib.parse import parse_qsl, quote
@@ -15,11 +16,12 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 
 from . import account as account_ops
-from . import auth, projects
-from .clock import Clock, iso, utcnow
-from .db import connect, migrate
+from . import auth, billing, dashboard, projects, runtime, worker
+from .clock import Clock, iso, parse_iso, utcnow
+from .db import connect, migrate, tx
 from .mailer import Email, Mailer, build_mailer
 from .security import new_token, same
 from .settings import Settings
@@ -30,18 +32,6 @@ HERE = Path(__file__).parent
 SESSION_COOKIE = "egeo_session"
 CSRF_COOKIE = "egeo_csrf"
 MAX_FORM_BYTES = 64_000
-
-# Pro plan quotas (openspec/changes/add-hosted-app/design.md, decision 1). Billing
-# decides who gets them; with billing off every account does.
-DEFAULT_QUOTAS: Mapping[str, int] = {
-    "projects": 3,
-    "prompts": 50,
-    "engines": 4,
-    "manual_runs_per_month": 10,
-    "competitors_per_project": 5,
-    "fixes_per_month": 20,
-    "history_days": 365,
-}
 
 QuotaProvider = Callable[[sqlite3.Connection, str], Mapping[str, int]]
 
@@ -66,10 +56,14 @@ def create_app(
     mailer: Optional[Mailer] = None,
     clock: Clock = utcnow,
     quotas_for: Optional[QuotaProvider] = None,
+    stripe: Optional[billing.StripeClient] = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     mailer = mailer or build_mailer(settings)
-    quota_provider: QuotaProvider = quotas_for or (lambda conn, account_id: DEFAULT_QUOTAS)
+    default_quotas, tracking_allowed = runtime.access_rules(settings, clock)
+    quota_provider: QuotaProvider = quotas_for or default_quotas
+    if settings.billing_enabled and stripe is None:
+        stripe = billing.StripeClient(settings.stripe_secret_key)
 
     boot = connect(settings.db_path)
     try:
@@ -81,6 +75,7 @@ def create_app(
     app.state.settings, app.state.mailer, app.state.clock = settings, mailer, clock
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.globals.update(app_name=settings.app_name, billing_enabled=settings.billing_enabled)
+    templates.env.filters["rate"] = dashboard.format_rate
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
     # ---- plumbing -------------------------------------------------------------------
@@ -294,8 +289,13 @@ def create_app(
         project = projects.get_project(db, account["id"], project_id)
         if project is None:
             raise projects.NotFound(project_id)
+        account_quotas = quotas(db, account)
+        manual_left = max(int(account_quotas.get("manual_runs_per_month", 0))
+                          - worker.manual_runs_this_month(db, account["id"], clock()), 0)
         return render(request, "project.html", status, account=account, project=project, error=error,
-                      notice=notice, usage=projects.usage_summary(db, account["id"]), quotas=quotas(db, account))
+                      notice=notice, usage=projects.usage_summary(db, account["id"]), quotas=account_quotas,
+                      overview=dashboard.overview(db, project, clock()), manual_left=manual_left,
+                      can_track=tracking_allowed(db, account["id"]))
 
     @app.get("/projects/{project_id}")
     def project_detail(request: Request, project_id: str, account: sqlite3.Row = Depends(require_account),
@@ -359,6 +359,29 @@ def create_app(
         projects.remove_prompt(db, account["id"], project_id, prompt_id)
         return redirect(f"/projects/{project_id}")
 
+    @app.post("/projects/{project_id}/run")
+    def run_now(request: Request, project_id: str, form: Dict[str, str] = Depends(checked_form),
+                account: sqlite3.Row = Depends(require_account),
+                db: sqlite3.Connection = Depends(get_db)) -> Response:
+        def action() -> str:
+            if not tracking_allowed(db, account["id"]):
+                raise projects.QuotaExceeded("plan", 0, "Runs need an active plan.")
+            worker.enqueue_manual(db, account["id"], project_id, quotas=quotas(db, account), now=clock())
+            return "Run queued. Results appear here within a few minutes."
+        return project_action(request, db, account, project_id, action)
+
+    @app.get("/projects/{project_id}/prompts/{prompt_id}")
+    def prompt_page(request: Request, project_id: str, prompt_id: str,
+                    account: sqlite3.Row = Depends(require_account),
+                    db: sqlite3.Connection = Depends(get_db)) -> Response:
+        project = projects.get_project(db, account["id"], project_id)
+        if project is None:
+            raise projects.NotFound(project_id)
+        detail = dashboard.prompt_detail(db, project, prompt_id)
+        if detail is None:
+            raise projects.NotFound(prompt_id)
+        return render(request, "prompt.html", account=account, project=project, detail=detail)
+
     @app.post("/projects/{project_id}/delete")
     def delete_project(request: Request, project_id: str, form: Dict[str, str] = Depends(checked_form),
                        account: sqlite3.Row = Depends(require_account),
@@ -390,12 +413,113 @@ def create_app(
             return render(request, "account.html", 400, account=account,
                           usage=projects.usage_summary(db, account["id"]), quotas=quotas(db, account),
                           error="Type your email address exactly to confirm.")
-        account_ops.delete_account(db, account["id"], cancel_subscription=app.state.cancel_subscription)
+        try:
+            account_ops.delete_account(db, account["id"], cancel_subscription=app.state.cancel_subscription)
+        except billing.StripeError as exc:
+            log.error("cancel before deletion failed for %s: %s", account["id"], exc.message)
+            return render(request, "account.html", 502, account=account,
+                          usage=projects.usage_summary(db, account["id"]), quotas=quotas(db, account),
+                          error="We could not cancel your subscription with Stripe, so nothing was deleted. "
+                                "Try again in a few minutes.")
         response = render(request, "message.html", title="Account deleted",
                           message="Your account and all of its data were deleted.")
         response.delete_cookie(SESSION_COOKIE, path="/")
         return response
 
-    # Set by the billing integration; None means there is no subscription to cancel.
-    app.state.cancel_subscription = None
+    # ---- billing -----------------------------------------------------------------------
+
+    def cancel_subscription(subscription_id: str) -> None:
+        assert stripe is not None
+        try:
+            stripe.cancel_subscription(subscription_id)
+        except billing.StripeError as exc:
+            if exc.status == 404 or exc.code == "resource_missing":
+                return  # already gone at Stripe
+            raise
+
+    app.state.cancel_subscription = cancel_subscription if stripe is not None else None
+
+    def billing_page_context(db: sqlite3.Connection, account: sqlite3.Row) -> Dict[str, Any]:
+        state = runtime.load_subscription(db, account["id"])
+        grace_ends = None
+        if state and state.status == "past_due" and state.past_due_since:
+            grace_ends = iso(parse_iso(state.past_due_since) + timedelta(days=billing.GRACE_DAYS))
+        return {"state": state, "active": tracking_allowed(db, account["id"]), "grace_ends": grace_ends,
+                "quotas": billing.PRO_QUOTAS}
+
+    @app.get("/billing")
+    def billing_page(request: Request, checkout: str = "", account: sqlite3.Row = Depends(require_account),
+                     db: sqlite3.Connection = Depends(get_db)) -> Response:
+        if not settings.billing_enabled:
+            return render(request, "message.html", account=account, title="Billing is off",
+                          message="This instance runs without billing: every feature is available.")
+        return render(request, "billing.html", account=account, checkout=checkout,
+                      **billing_page_context(db, account))
+
+    @app.post("/billing/checkout")
+    def billing_checkout(request: Request, form: Dict[str, str] = Depends(checked_form),
+                         account: sqlite3.Row = Depends(require_account),
+                         db: sqlite3.Connection = Depends(get_db)) -> Response:
+        if stripe is None:
+            raise projects.NotFound("billing")
+        if tracking_allowed(db, account["id"]):
+            return redirect("/billing")  # never a second subscription
+        try:
+            session = stripe.create_checkout_session(
+                price_id=settings.stripe_price_id, customer_email=account["email"],
+                client_reference_id=account["id"], success_url=settings.url("/billing?checkout=success"),
+                cancel_url=settings.url("/billing"),
+            )
+        except billing.StripeError as exc:
+            log.error("checkout for %s failed: %s", account["id"], exc.message)
+            return render(request, "billing.html", 502, account=account, checkout="",
+                          error="Stripe did not respond. Try again in a minute.", **billing_page_context(db, account))
+        return redirect(str(session["url"]))
+
+    @app.post("/billing/portal")
+    def billing_portal(request: Request, form: Dict[str, str] = Depends(checked_form),
+                       account: sqlite3.Row = Depends(require_account),
+                       db: sqlite3.Connection = Depends(get_db)) -> Response:
+        state = runtime.load_subscription(db, account["id"])
+        if stripe is None or state is None:
+            return redirect("/billing")
+        try:
+            session = stripe.create_portal_session(customer_id=state.customer_id, return_url=settings.url("/billing"))
+        except billing.StripeError as exc:
+            log.error("portal for %s failed: %s", account["id"], exc.message)
+            return render(request, "billing.html", 502, account=account, checkout="",
+                          error="Stripe did not respond. Try again in a minute.", **billing_page_context(db, account))
+        return redirect(str(session["url"]))
+
+    def process_event(event: Dict[str, Any]) -> str:
+        conn = connect(settings.db_path)
+        try:
+            now = clock()
+            with tx(conn, immediate=True):
+                seen = conn.execute("SELECT 1 FROM webhook_events WHERE event_id = ?", (event["id"],)).fetchone()
+                if seen:
+                    return "duplicate"
+                current = runtime.find_subscription(conn, billing.event_refs(event))
+                new = billing.apply_event(event, current, now=iso(now))
+                if new is not None and new != current:
+                    runtime.save_subscription(conn, new, now)
+                conn.execute("INSERT INTO webhook_events (event_id, type, received_at) VALUES (?, ?, ?)",
+                             (event["id"], str(event.get("type", "")), iso(now)))
+            return "processed"
+        finally:
+            conn.close()
+
+    @app.post("/stripe/webhook")
+    async def stripe_webhook(request: Request) -> Response:
+        if not settings.billing_enabled:
+            return JSONResponse({"error": "billing is off"}, status_code=404)
+        payload = await request.body()
+        try:
+            event = billing.verify_webhook(payload, request.headers.get("stripe-signature", ""),
+                                           settings.stripe_webhook_secret, now=clock().timestamp())
+        except billing.WebhookError as exc:
+            return JSONResponse({"error": exc.reason}, status_code=400)
+        result = await run_in_threadpool(process_event, event)
+        return JSONResponse({"received": True, "result": result})
+
     return app

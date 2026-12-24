@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Billing · {{ app_name }}{% endblock %}
+{% block content %}
+<h1>Billing</h1>
+{% if checkout == "success" and not active %}
+<p class="notice">Thanks. Stripe is confirming the payment; reload this page in a minute.</p>
+{% endif %}
+{% if state and state.status == "past_due" %}
+<p class="error">Your last payment failed. Tracking continues until {{ grace_ends }}; update your card to keep it running.</p>
+{% endif %}
+
+{% if active %}
+<p>Plan: <strong>Pro</strong> ({{ state.status }}){% if state.current_period_end %}, renews or ends on {{ state.current_period_end }}{% endif %}.</p>
+{% else %}
+<p>Plan: none{% if state %} (last status: {{ state.status }}){% endif %}.</p>
+<h2>Pro</h2>
+<ul>
+  <li>{{ quotas.projects }} projects, {{ quotas.prompts }} prompts in total, {{ quotas.competitors_per_project }} competitors per project</li>
+  <li>ChatGPT, Perplexity, Gemini and Google AI Overviews, checked weekly, plus {{ quotas.manual_runs_per_month }} manual runs a month</li>
+  <li>Every rate with its sample size and a 95% interval; 12 months of history</li>
+  <li>Email alerts when a prompt gains or loses a citation, and a weekly digest</li>
+  <li>{{ quotas.fixes_per_month }} fixes a month that pass the fidelity check; API and MCP access</li>
+</ul>
+<form method="post" action="/billing/checkout">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">Start Pro with Stripe</button>
+</form>
+{% endif %}
+
+{% if state %}
+<form method="post" action="/billing/portal" class="danger-zone">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit" class="link">Manage billing, invoices or cancel (Stripe)</button>
+</form>
+{% endif %}
+{% endblock %}

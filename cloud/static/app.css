@@ -29,3 +29,13 @@ th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line);
 .list { list-style: none; padding: 0; }
 .list li { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+h3 { font-size: 1.05rem; margin-top: 1.5rem; }
+tr.total td { font-weight: 600; }
+.trend { width: 100%; max-width: 640px; height: auto; display: block; }
+.answer { border-top: 1px solid var(--line); padding-top: .5rem; }
+.tags { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.tags li { padding: .15rem .5rem; border-radius: 999px; background: #f1f3f5; font-size: .9rem; }
+.tags li.cited { background: #e3f4e8; }
+.tags li.mentioned { background: #fff4d6; }
+.answer-text { white-space: pre-wrap; }
+button[disabled] { opacity: .5; cursor: not-allowed; }
