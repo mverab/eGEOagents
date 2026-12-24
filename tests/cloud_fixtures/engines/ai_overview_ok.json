@@ -1,0 +1,71 @@
+{
+  "code": "ok",
+  "message": "success",
+  "data": {
+    "endpoint": "google-ai-overview",
+    "query": "best crm for small business",
+    "costCredits": 3,
+    "remainingCredits": 4817,
+    "result": {
+      "format": "json",
+      "content": {
+        "results": [
+          {
+            "type": "ai_summary",
+            "title": "AI Overview",
+            "text": "Popular CRMs for small businesses include HubSpot CRM, known for its free plan, Pipedrive, built around a visual sales pipeline, and Zoho CRM, a budget-friendly option with many integrations.",
+            "links": [
+              {
+                "title": "Best CRM For Small Business Of 2026 – Forbes Advisor",
+                "url": "https://www.forbes.com/advisor/business/software/best-crm-small-business/"
+              },
+              {
+                "title": "Free CRM Software | HubSpot",
+                "url": "https://www.hubspot.com/products/crm"
+              }
+            ]
+          },
+          {
+            "type": "ai_summary",
+            "title": "AI Overview",
+            "text": "When choosing, compare pricing per user, ease of setup and the integrations your team already uses.",
+            "links": [
+              {
+                "title": "Which CRM do you use? : r/smallbusiness",
+                "url": "https://www.reddit.com/r/smallbusiness/comments/1h2k3l4/which_crm_do_you_use/"
+              }
+            ]
+          }
+        ],
+        "serp_features": [
+          {
+            "id": "ai_overview",
+            "engine": "google",
+            "type": "ai_summary",
+            "title": "AI Overview",
+            "confidence": 0.8,
+            "position": {"absolute": 1},
+            "links": [
+              {
+                "title": "Free CRM Software | HubSpot",
+                "url": "https://hubspot.com/products/crm/?utm_source=google&utm_medium=serp"
+              },
+              {
+                "title": "The 10 best CRMs for small businesses in 2026",
+                "url": "https://www.pipedrive.com/en/blog/best-crm-small-business"
+              }
+            ]
+          }
+        ],
+        "search_parameters": {
+          "query": "best crm for small business",
+          "country": "us",
+          "language": "en",
+          "device": "desktop",
+          "engine": "google",
+          "feature_available": true
+        }
+      }
+    }
+  }
+}

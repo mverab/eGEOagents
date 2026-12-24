@@ -1,0 +1,5 @@
+{
+  "code": "upstream_error",
+  "message": "Upstream search provider did not respond in time.",
+  "data": null
+}

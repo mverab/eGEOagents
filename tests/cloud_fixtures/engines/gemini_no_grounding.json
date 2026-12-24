@@ -1,0 +1,24 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "A CRM, or customer relationship management system, stores your contacts, deals and conversations so your team can follow up consistently."
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 7,
+    "candidatesTokenCount": 27,
+    "totalTokenCount": 410,
+    "thoughtsTokenCount": 376
+  },
+  "modelVersion": "gemini-2.5-flash",
+  "responseId": "Lm2NbcD4Ee3ykNdQ5qXw9Rt"
+}

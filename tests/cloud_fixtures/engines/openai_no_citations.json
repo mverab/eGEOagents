@@ -1,0 +1,34 @@
+{
+  "id": "resp_68a1f0c2e7d48190a1e9c3b5d6f7a8b90cc7b7c563e4806c",
+  "object": "response",
+  "created_at": 1766551260,
+  "status": "completed",
+  "error": null,
+  "incomplete_details": null,
+  "model": "gpt-4.1-mini-2025-04-14",
+  "output": [
+    {
+      "type": "message",
+      "id": "msg_68a1f0c3a1b28190b2c4d6e8f0a1b2c30cc7b7c563e4806c",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "A CRM (customer relationship management) system keeps your contacts, deals and conversations in one place. For a small business, look for a simple pipeline view, email integration and a pricing plan that grows with your team.",
+          "annotations": [],
+          "logprobs": []
+        }
+      ]
+    }
+  ],
+  "tool_choice": "auto",
+  "tools": [{"type": "web_search", "search_context_size": "medium"}],
+  "usage": {
+    "input_tokens": 312,
+    "input_tokens_details": {"cached_tokens": 0},
+    "output_tokens": 58,
+    "output_tokens_details": {"reasoning_tokens": 0},
+    "total_tokens": 370
+  }
+}

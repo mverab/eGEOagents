@@ -1,0 +1,97 @@
+{
+  "id": "resp_67ccd2bed1ec8190b14f964abc0542670bb6a6b452d3795b",
+  "object": "response",
+  "created_at": 1766551200,
+  "status": "completed",
+  "error": null,
+  "incomplete_details": null,
+  "instructions": null,
+  "max_output_tokens": null,
+  "model": "gpt-4.1-mini-2025-04-14",
+  "output": [
+    {
+      "type": "web_search_call",
+      "id": "ws_67ccd2bf3a6c8190a5b1d7d9f0e3c2a10bb6a6b452d3795b",
+      "status": "completed",
+      "action": {
+        "type": "search",
+        "query": "best CRM for small business 2026"
+      }
+    },
+    {
+      "type": "message",
+      "id": "msg_67ccd2c0b5f48190b4e1c1d0c3f2a7f20bb6a6b452d3795b",
+      "status": "completed",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "For most small businesses, three CRMs come up again and again:\n\n- **HubSpot CRM** has a free tier that covers contacts, deals and email tracking, which makes it a common starting point ([hubspot.com](https://www.hubspot.com/products/crm?utm_source=openai)).\n- **Pipedrive** is built around a visual sales pipeline and is often recommended for small sales teams that want something simple ([pipedrive.com](https://www.pipedrive.com/en/products/sales-pipeline-software?utm_source=openai)).\n- **Zoho CRM** is a lower-cost option with a broad feature set ([forbes.com](https://www.forbes.com/advisor/business/software/best-crm-small-business/?utm_source=openai)).\n\nReviewers on G2 rate all three highly for ease of use ([g2.com](https://www.g2.com/categories/crm?utm_source=openai)). HubSpot's free plan is the usual pick if budget is the main constraint ([hubspot.com](https://www.hubspot.com/products/crm?utm_source=openai)).",
+          "annotations": [
+            {
+              "type": "url_citation",
+              "start_index": 210,
+              "end_index": 278,
+              "url": "https://www.hubspot.com/products/crm?utm_source=openai",
+              "title": "Free CRM Software | HubSpot"
+            },
+            {
+              "type": "url_citation",
+              "start_index": 409,
+              "end_index": 500,
+              "url": "https://www.pipedrive.com/en/products/sales-pipeline-software?utm_source=openai",
+              "title": "Sales Pipeline Software | Pipedrive"
+            },
+            {
+              "type": "url_citation",
+              "start_index": 571,
+              "end_index": 672,
+              "url": "https://www.forbes.com/advisor/business/software/best-crm-small-business/?utm_source=openai",
+              "title": "Best CRM For Small Business Of 2026 – Forbes Advisor"
+            },
+            {
+              "type": "url_citation",
+              "start_index": 740,
+              "end_index": 800,
+              "url": "https://www.g2.com/categories/crm?utm_source=openai",
+              "title": "Best CRM Software | G2"
+            },
+            {
+              "type": "url_citation",
+              "start_index": 880,
+              "end_index": 948,
+              "url": "https://www.hubspot.com/products/crm?utm_source=openai",
+              "title": "Free CRM Software | HubSpot"
+            }
+          ],
+          "logprobs": []
+        }
+      ]
+    }
+  ],
+  "parallel_tool_calls": true,
+  "previous_response_id": null,
+  "reasoning": {"effort": null, "summary": null},
+  "store": true,
+  "temperature": 1.0,
+  "text": {"format": {"type": "text"}},
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "type": "web_search",
+      "search_context_size": "medium",
+      "user_location": {"type": "approximate", "country": "US"}
+    }
+  ],
+  "top_p": 1.0,
+  "truncation": "disabled",
+  "usage": {
+    "input_tokens": 1820,
+    "input_tokens_details": {"cached_tokens": 0},
+    "output_tokens": 412,
+    "output_tokens_details": {"reasoning_tokens": 0},
+    "total_tokens": 2232
+  },
+  "user": null,
+  "metadata": {}
+}

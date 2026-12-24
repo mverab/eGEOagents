@@ -1,0 +1,96 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "For a small business, the most frequently recommended CRMs are HubSpot, Pipedrive and Zoho CRM. "
+          },
+          {
+            "text": "HubSpot's free CRM covers contact and deal management, Pipedrive focuses on a visual sales pipeline that small sales teams find easy to adopt, and Zoho CRM offers a broad feature set at a low price per user."
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0,
+      "groundingMetadata": {
+        "webSearchQueries": [
+          "best CRM for small business",
+          "small business CRM comparison 2026"
+        ],
+        "searchEntryPoint": {
+          "renderedContent": "<style>.container { align-items: center; border-radius: 8px; display: flex; }</style><div class=\"container\"><div class=\"headline\">Suggestions</div><a class=\"chip\" href=\"https://www.google.com/search?q=best+CRM+for+small+business\">best CRM for small business</a></div>"
+        },
+        "groundingChunks": [
+          {
+            "web": {
+              "uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQHq3k9xV1aB2cD3eF4gH5iJ6kL7mN8oP9qR0sT1uV2wX3yZ4aB5cD6eF7gH8iJ9kL0",
+              "title": "forbes.com"
+            }
+          },
+          {
+            "web": {
+              "uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFm2n3B4v5C6x7Z8a9S0d1F2g3H4j5K6l7Q8w9E0r1T2y3U4i5O6p7A8s9D0f1G2h3",
+              "title": "pipedrive.com"
+            }
+          },
+          {
+            "web": {
+              "uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGx7y8Z9a0B1c2D3e4F5g6H7i8J9k0L1m2N3o4P5q6R7s8T9u0V1w2X3y4Z5a6B7c8",
+              "title": "www.HubSpot.com"
+            }
+          },
+          {
+            "web": {
+              "uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEz1x2C3v4B5n6M7a8S9d0F1g2H3j4K5l6Z7x8C9v0B1n2M3q4W5e6R7t8Y9u0I1o2",
+              "title": "pipedrive.com"
+            }
+          },
+          {
+            "web": {
+              "uri": "https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQDa9s8D7f6G5h4J3k2L1z0X9c8V7b6N5m4Q3w2E1r0T9y8U7i6O5p4A3s2D1f0G9h8",
+              "title": "The 9 Best CRM Software Tools We Tested in 2026"
+            }
+          },
+          {
+            "web": {
+              "uri": "https://www.zoho.com/crm/small-business.html",
+              "title": "zoho.com"
+            }
+          }
+        ],
+        "groundingSupports": [
+          {
+            "segment": {
+              "startIndex": 0,
+              "endIndex": 96,
+              "text": "For a small business, the most frequently recommended CRMs are HubSpot, Pipedrive and Zoho CRM."
+            },
+            "groundingChunkIndices": [0, 4],
+            "confidenceScores": [0.93, 0.71]
+          },
+          {
+            "segment": {
+              "startIndex": 97,
+              "endIndex": 311,
+              "text": "HubSpot's free CRM covers contact and deal management, Pipedrive focuses on a visual sales pipeline that small sales teams find easy to adopt, and Zoho CRM offers a broad feature set at a low price per user."
+            },
+            "groundingChunkIndices": [2, 1, 3, 5],
+            "confidenceScores": [0.88, 0.9, 0.62, 0.81]
+          }
+        ]
+      }
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 9,
+    "candidatesTokenCount": 96,
+    "totalTokenCount": 1295,
+    "thoughtsTokenCount": 1080,
+    "toolUsePromptTokenCount": 110,
+    "promptTokensDetails": [{"modality": "TEXT", "tokenCount": 9}]
+  },
+  "modelVersion": "gemini-2.5-flash",
+  "responseId": "kq1LabC3Dd2xjMcP4pWv8Qs"
+}

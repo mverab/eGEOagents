@@ -1,0 +1,14 @@
+{
+  "promptFeedback": {
+    "blockReason": "SAFETY",
+    "safetyRatings": [
+      {"category": "HARM_CATEGORY_DANGEROUS_CONTENT", "probability": "HIGH"}
+    ]
+  },
+  "usageMetadata": {
+    "promptTokenCount": 12,
+    "totalTokenCount": 12
+  },
+  "modelVersion": "gemini-2.5-flash",
+  "responseId": "Np3PdeF5Gg4zlOeR6rYx0Su"
+}

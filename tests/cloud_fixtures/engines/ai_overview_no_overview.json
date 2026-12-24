@@ -1,0 +1,25 @@
+{
+  "code": "ok",
+  "message": "success",
+  "data": {
+    "endpoint": "google-ai-overview",
+    "query": "pipedrive login",
+    "costCredits": 3,
+    "remainingCredits": 4814,
+    "result": {
+      "format": "json",
+      "content": {
+        "results": [],
+        "serp_features": [],
+        "search_parameters": {
+          "query": "pipedrive login",
+          "country": "us",
+          "language": "en",
+          "device": "desktop",
+          "engine": "google",
+          "feature_available": false
+        }
+      }
+    }
+  }
+}
