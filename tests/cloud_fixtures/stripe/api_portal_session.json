@@ -1,0 +1,13 @@
+{
+  "id": "bps_1QnB9eLkdIwHu7ixPt6Hc2Vn",
+  "object": "billing_portal.session",
+  "configuration": "bpc_1QmZtyLkdIwHu7ixy0Fg4Wq3",
+  "created": 1798092154,
+  "customer": "cus_RfX2kq8VbN3pLm",
+  "flow": null,
+  "livemode": false,
+  "locale": null,
+  "on_behalf_of": null,
+  "return_url": "https://app.example.com/billing",
+  "url": "https://billing.stripe.com/p/session/test_YWNjdF8xUW1acUtMa2RJd0h1N2l4LF9SZlgzcFQ4bVhrMnZRYk5hN0hjMlZuT3cwMDEwMDAwMDA0bDVlRHVO"
+}

@@ -1,0 +1,60 @@
+{
+  "id": "evt_1SbH2xLkdIwHu7ixW6qN1cLf",
+  "object": "event",
+  "api_version": "2025-09-30.clover",
+  "created": 1803982830,
+  "data": {
+    "object": {
+      "id": "sub_1QnB7pLkdIwHu7ixZx9YvW8u",
+      "object": "subscription",
+      "application": null,
+      "automatic_tax": {"disabled_reason": null, "enabled": false, "liability": null},
+      "billing_cycle_anchor": 1798092000,
+      "billing_mode": {"type": "classic"},
+      "cancel_at": null,
+      "cancel_at_period_end": false,
+      "canceled_at": 1803982828,
+      "cancellation_details": {"comment": null, "feedback": "too_expensive", "reason": "cancellation_requested"},
+      "collection_method": "charge_automatically",
+      "created": 1798092000,
+      "currency": "usd",
+      "customer": "cus_RfX2kq8VbN3pLm",
+      "default_payment_method": "pm_1QnB7nLkdIwHu7ixC8dE2fGh",
+      "discounts": [],
+      "ended_at": 1803982828,
+      "items": {
+        "object": "list",
+        "data": [
+          {
+            "id": "si_RfX2Wn4hT9cQzA",
+            "object": "subscription_item",
+            "created": 1798092000,
+            "current_period_end": 1805868000,
+            "current_period_start": 1803448800,
+            "metadata": {},
+            "price": {"id": "price_1QmZw9LkdIwHu7ixP4ro2900", "object": "price", "currency": "usd", "product": "prod_RfWzK3mE8sPq1d", "type": "recurring", "unit_amount": 2900},
+            "quantity": 1,
+            "subscription": "sub_1QnB7pLkdIwHu7ixZx9YvW8u"
+          }
+        ],
+        "has_more": false,
+        "total_count": 1,
+        "url": "/v1/subscription_items?subscription=sub_1QnB7pLkdIwHu7ixZx9YvW8u"
+      },
+      "latest_invoice": "in_1SKd1rLkdIwHu7ixBn5Qw0Xe",
+      "livemode": false,
+      "metadata": {"account_id": "acc_7c9e6679742540de"},
+      "pause_collection": null,
+      "schedule": null,
+      "start_date": 1798092000,
+      "status": "canceled",
+      "test_clock": null,
+      "trial_end": null,
+      "trial_start": null
+    }
+  },
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": {"id": "req_Ht7cW2pLq9XnRb", "idempotency_key": "b3c1d2e4-5f60-4a7b-8c9d-0e1f2a3b4c5d"},
+  "type": "customer.subscription.deleted"
+}
