@@ -57,7 +57,7 @@ class Budget:
         )
 
 
-# Seconds between two calls to the same engine (spec "Engine Coverage": per-provider rate
+# Seconds between two calls to the same engine (spec "Scheduled Tracking Across Engines", task 3.4: per-provider rate
 # limits). Perplexity's lowest tier allows 50 requests a minute. EGEO_CLOUD_PACE_<ENGINE>_S overrides.
 DEFAULT_PACE_S: Dict[str, float] = {"openai": 0.5, "perplexity": 1.3, "gemini": 0.5, "ai_overview": 0.5}
 RATE_LIMITED_PAUSE_FACTOR = 5  # a 429 waits this many retry pauses before the one retry

@@ -16,6 +16,8 @@ is set). Not part of the PyPI wheel.
 | `worker.py`, `runtime.py` | Weekly and manual runs, usage caps; wiring (subscriptions, access rules, analyses, worker process) |
 | `dashboard.py`, `notify.py`, `fixes.py` | Dashboard data; digest and alert emails; fixes through the fidelity gate and re-measurement |
 | `billing.py` | Stripe Checkout, Customer Portal, webhook verification, subscription state, quotas |
+| `audits.py` | Page audits (URL audit checks, feature scores) and JSON-LD built only from the page |
+| `tokens.py`, `api.py`, `mcp.py` | Hashed API tokens; REST API at `/api/v1`; MCP server at `/mcp` |
 | `backup.py`, `__main__.py` | Verified SQLite backups; `python -m cloud web \| worker \| backup` |
 | `templates/`, `static/` | Server-rendered pages and one stylesheet (no JavaScript, no third-party requests) |
 
@@ -107,3 +109,31 @@ The main ones:
 | `TYPESAFE_API_KEY` (+ `OPENAI_API_KEY`) | | Fixes (fidelity judge and rewriter); `GEO_EVAL_MOCK=1` for an offline demo |
 | `EGEO_CLOUD_DAILY_BUDGET_USD`, `EGEO_CLOUD_ACCOUNT_MONTHLY_USD` | `20`, `15` | Cost caps; a run that does not fit is skipped with the reason |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | | All three turn billing on |
+
+## API and MCP
+
+Create a token on the account page (it is shown once; only its SHA-256 is stored) and
+send it as `Authorization: Bearer egeo_...`. Every response covers the token's account
+only; another account's project is a 404 with no data. Errors are
+`{"error": {"code", "message"}}`.
+
+| Method and path (`/api/v1`) | MCP tool | What |
+|---|---|---|
+| `GET /projects` | `list_projects` | Projects with domain, brand terms, prompt and competitor counts |
+| `GET /projects/{id}` | `get_project` | One project with its prompts and competitors |
+| `GET /projects/{id}/visibility?days=28` | `get_visibility` | Citation and visibility rates, share of voice and position per engine and competitor, each with `k`, `n`, a 95% interval and missing answers |
+| `GET /projects/{id}/prompts/{prompt_id}/answers` | `get_prompt_answers` | Latest answers for a prompt with cited URLs and domains |
+| `GET /projects/{id}/runs?limit=10` | `list_runs` | Recent runs with status and skip reason |
+| `POST /projects/{id}/runs` | `queue_run` | Queue a manual run (202; 402 no plan, 409 busy, 429 monthly cap) |
+| `GET /projects/{id}/fixes` | `list_fixes` | Fix candidates (engines and cited URLs), requested fixes, fixes left |
+| `GET /projects/{id}/fixes/{fix_id}` | `get_fix` | One fix; proposed text only if it passed the fidelity check; observational before/after once deployed |
+| `POST /projects/{id}/fixes` `{"prompt_id", "page_url"}` | `request_fix` | Queue a fix (202; 503 not configured, 402 no plan, 429 monthly cap) |
+
+The MCP server speaks Streamable HTTP (JSON responses, stateless) for protocol versions
+2025-03-26, 2025-06-18 and 2025-11-25. A request with an `Origin` header must come from
+`EGEO_CLOUD_BASE_URL`. To use it from an MCP client, point it at
+`https://app.egeoagents.com/mcp` with the bearer token as a header. For example, in Claude Code:
+
+```bash
+claude mcp add --transport http egeo https://app.egeoagents.com/mcp --header "Authorization: Bearer egeo_..."
+```

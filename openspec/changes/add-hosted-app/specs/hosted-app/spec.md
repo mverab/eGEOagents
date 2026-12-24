@@ -73,6 +73,20 @@ When a user marks a fix as deployed, the app SHALL compare the prompt's visibili
 - **WHEN** a fix was marked deployed and four weekly runs followed
 - **THEN** the fix page shows visibility before and after with each window's answer count and the label "observational"
 
+### Requirement: Page Audits And Schema
+
+A user SHALL be able to audit a page on a project's domain: the URL audit's checks, a 0-10 heuristic score per GEO feature with no overall score, and JSON-LD for the types the page lacks, built only from text on the page. The app SHALL fetch only pages on the project's domain.
+
+#### Scenario: JSON-LD only from the page
+
+- **WHEN** a user audits a page whose headings ask questions with answers under them
+- **THEN** the suggested FAQPage uses those questions and answers verbatim and adds no other facts
+
+#### Scenario: Page on another domain
+
+- **WHEN** a user asks to audit a URL outside the project's domain
+- **THEN** the request is refused and nothing is fetched
+
 ### Requirement: One Paid Plan Billed With Stripe
 
 Paid access SHALL come from a Stripe subscription. Plan status SHALL change only through Stripe webhooks whose signatures verify, and an event id already processed SHALL be ignored.
