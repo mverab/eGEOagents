@@ -38,6 +38,17 @@ Install a single skill:
 npx skills add https://github.com/mverab/eGEOagents --skill competitive-analysis
 ```
 
+Validate parser discovery before shipping updates:
+
+```bash
+npx skills add https://github.com/mverab/eGEOagents --list
+```
+
+Verify indexing pages:
+
+- Collection: [skills.sh/mverab/egeoagents](https://skills.sh/mverab/egeoagents)
+- Owner: [skills.sh/mverab](https://skills.sh/mverab)
+
 ---
 
 ## Quick Start
@@ -87,6 +98,20 @@ E-GEO runs 4 specialized agents in sequence:
 | **Ranker** | Simulates AI-engine ranking, predicts position | Baseline score |
 | **Rewriter** | Optimizes content while preserving brand voice | `optimized/*.md` |
 | **Indexer** | Generates schema markup and technical assets | `schema/*.json` |
+
+---
+
+## Claude Code Commands
+
+| Command | What it does |
+|---------|--------------|
+| `/geo <url>` | Full pipeline — analyze, rank, rewrite, schema |
+| `/geo:audit <url>` | Analysis only, no changes |
+| `/geo:optimize <file>` | Optimize local content file |
+| `/geo:batch <folder>` | Process entire folder |
+| `/geo:report` | Generate executive report |
+| `/geo:compete <query>` | Competitive analysis |
+| `/geo:loop <domain>` | One bounded loop-mode iteration over a workspace domain |
 
 ---
 

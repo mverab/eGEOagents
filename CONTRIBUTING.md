@@ -295,7 +295,7 @@ docs/
 
 - **Documentation:** Start with [README.md](README.md) and [docs/](docs/)
 - **Issues:** Search [existing issues](https://github.com/mverab/eGEOagents/issues)
-- **Discussions:** Use GitHub Discussions for questions
+- **Questions:** Open an [issue](https://github.com/mverab/eGEOagents/issues/new)
 - **Research:** Read the E-GEO paper for methodology context
 
 ## Recognition
