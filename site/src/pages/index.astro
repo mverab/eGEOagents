@@ -1,7 +1,11 @@
 ---
+import { APP_ENABLED as appEnabled, signupUrl } from '../lib/hosted-app';
+
 const title = 'E-GEO — Open-Source GEO & AEO Toolkit';
 // The URL audit form ships hidden until the API is live (openspec add-public-url-audit).
 const auditEnabled = import.meta.env.PUBLIC_AUDIT_ENABLED === 'true';
+// The hosted app's section, links and the audit report's "Track this page weekly" link
+// ship only with PUBLIC_APP_ENABLED=true (openspec add-hosted-app; src/lib/hosted-app.ts).
 const description =
 	'E-GEO — open-source Generative Engine Optimization (GEO) & Answer Engine Optimization (AEO) toolkit (Python CLI + Claude Code skills), based on published GEO research (arXiv:2511.20867).';
 
@@ -87,6 +91,7 @@ const engineMarks = [
 					<a href="/docs/getting-started/">Docs</a>
 					<a href="/concepts/what-is-geo/">What is GEO?</a>
 					<a href="/compare/geo-tools-2026/">Compare</a>
+					{appEnabled && <a href="/pricing/">Pricing</a>}
 					<a href="https://github.com/mverab/eGEOagents">GitHub</a>
 				</nav>
 				<span class="c meta">Open source / MIT</span>
@@ -162,8 +167,8 @@ const engineMarks = [
 							>
 						</div>
 						<div class="stats" aria-label="Project stats">
-							<span><b data-gh-stars>154★</b> github</span>
-							<span><b data-gh-forks>43</b> forks</span>
+							<span><b data-gh-stars>224★</b> github</span>
+							<span><b data-gh-forks>62</b> forks</span>
 							<span><b>MIT</b> license</span>
 							<span><b>arXiv</b> 2511.20867</span>
 						</div>
@@ -237,7 +242,13 @@ const engineMarks = [
 				</div>
 			</section>
 
-			<section class="row ua-section" id="audit-report" aria-label="Audit report" hidden>
+			<section
+				class="row ua-section"
+				id="audit-report"
+				aria-label="Audit report"
+				data-app-signup={appEnabled ? signupUrl('url_audit', 'track_weekly') : undefined}
+				hidden
+			>
 				<div class="cells">
 					<div class="c ua-wrap" id="audit-report-body"></div>
 				</div>
@@ -438,7 +449,7 @@ const engineMarks = [
 								<td>E-GEO</td>
 								<td>Python CLI + Claude Code skills + MCP-based validation</td>
 								<td>Full rewrite pipeline, reproducible evaluation, continuous loops</td>
-								<td data-gh-stars>154</td>
+								<td data-gh-stars>224</td>
 							</tr>
 							<tr>
 								<td>GEO (original research repo)</td>
@@ -481,6 +492,51 @@ const engineMarks = [
 					</div>
 				</div>
 			</section>
+
+			{
+				appEnabled && (
+					<section class="row service pro" id="pro" aria-labelledby="pro-h">
+						<div class="cells">
+							<h2 class="c" id="pro-h">Track it every week</h2>
+							<div class="c svc-body">
+								<p class="svc-lede">
+									<strong>Pro, the hosted app</strong> — $29/month.
+								</p>
+								<p class="svc-note">
+									Founding price for the first 100 customers, kept while you stay
+									subscribed. List price $49/month.
+								</p>
+								<ul class="svc-list">
+									<li>
+										50 prompts on ChatGPT, Perplexity, Google AI Overviews and Gemini,
+										checked weekly
+									</li>
+									<li>
+										Share of voice against up to 5 competitors, every figure with its
+										sample size and 95% interval
+									</li>
+									<li>
+										20 fixes a month that pass the fidelity gate, re-measured after you
+										deploy them
+									</li>
+									<li>Email alerts when a prompt gains or loses a citation, API and MCP access</li>
+								</ul>
+								<p class="svc-note">
+									Answers come through APIs, not the consumer apps, and can differ from
+									what people see there. The toolkit stays free and open source (MIT), and you can
+									self-host the app with your own keys for free.
+								</p>
+								<div class="cta-group svc-cta">
+									<a class="primary" href={signupUrl('landing', 'pro_section')}
+										>start with pro <span aria-hidden="true">→</span></a
+									>
+									<a class="ghost" href="/pricing/">see pricing</a>
+								</div>
+							</div>
+						</div>
+					</section>
+				)
+			}
 
 			<section class="row service" aria-labelledby="svc-h">
 				<div class="cells">
@@ -529,11 +585,13 @@ const engineMarks = [
 			<div class="cells">
 				<div class="c ft-col">
 					<b>E-GEO®</b>
-					<span><span data-gh-stars>154★</span> · <span data-gh-forks>43 forks</span> · mit · arxiv:2511.20867</span>
+					<span><span data-gh-stars>224★</span> · <span data-gh-forks>62 forks</span> · mit · arxiv:2511.20867</span>
 				</div>
 				<nav class="c ft-col" aria-label="Documentation">
 					<b>Docs</b>
 					<a href="/docs/getting-started/">Getting started</a>
+					{appEnabled && <a href="/docs/cloud/">Hosted app</a>}
+					{appEnabled && <a href="/pricing/">Pricing</a>}
 					<a href="/docs/how-it-works/">How it works</a>
 					<a href="/docs/cli/">CLI reference</a>
 					<a href="/docs/faq/">FAQ</a>
@@ -1778,6 +1836,20 @@ const engineMarks = [
 	.ua-service:hover {
 		background: #d4ff00;
 		color: #000;
+	}
+	/* hosted app link (only rendered with PUBLIC_APP_ENABLED=true); the $199 link becomes secondary */
+	.ua-track-wrap {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+		max-width: 60ch;
+	}
+	.ua-service-alt {
+		background: #fff;
+		color: #000;
+		border: 2px solid #000;
+		padding: 12px 20px;
 	}
 	@media (max-width: 760px) {
 		.ua-diff {

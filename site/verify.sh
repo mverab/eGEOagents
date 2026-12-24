@@ -68,11 +68,106 @@ if [ "${PUBLIC_AUDIT_ENABLED:-}" = "true" ]; then
   grep_check '/docs/url-audit/' "$DIST/llms.txt" "llms.txt lists the audit docs page"
   grep_check 'href="/docs/url-audit/"' "$DIST/docs/getting-started/index.html" "sidebar links the audit docs page"
 else
-  if [ -e "$DIST/docs/url-audit/index.html" ] || grep -q '/docs/url-audit/' "$DIST/llms.txt" "$DIST/sitemap-0.xml" "$DIST/docs/getting-started/index.html"; then
-    echo "FAIL  audit docs page, llms.txt line or sidebar entry built although PUBLIC_AUDIT_ENABLED is not true"
+  # any built file: llms.txt, sitemap, sidebar, and pages that mention the audit (e.g. /pricing/)
+  if [ -e "$DIST/docs/url-audit/index.html" ] || grep -rq '/docs/url-audit/' "$DIST"; then
+    echo "FAIL  audit docs page, llms.txt line, sidebar entry or link built although PUBLIC_AUDIT_ENABLED is not true"
     fail=1
   else
     echo "PASS  audit docs page, llms.txt line and sidebar entry left out (PUBLIC_AUDIT_ENABLED not true)"
+  fi
+fi
+# hosted app (openspec add-hosted-app): /pricing/, /docs/cloud/, their sidebar entries and
+# llms lines, the landing section and links, and the audit report's "Track this page
+# weekly" hook ship only when built with PUBLIC_APP_ENABLED=true (app live)
+APP_SIGNUP='https://app.egeoagents.com/signup?utm_source=egeoagents'
+P="$DIST/pricing/index.html"
+C="$DIST/docs/cloud/index.html"
+if [ "${PUBLIC_APP_ENABLED:-}" = "true" ]; then
+  check "$P" "pricing page built (PUBLIC_APP_ENABLED=true)"
+  check "$C" "hosted app docs page built (PUBLIC_APP_ENABLED=true)"
+  for path in /pricing/ /docs/cloud/; do
+    grep_check "https://egeoagents.com$path" "$DIST/llms.txt" "llms.txt lists $path"
+    grep_check "https://egeoagents.com$path" "$DIST/llms-full.txt" "llms-full.txt lists $path"
+    grep_check "<loc>https://egeoagents.com$path</loc>" "$DIST/sitemap-0.xml" "sitemap lists $path"
+    grep_check "href=\"$path\"" "$DIST/docs/getting-started/index.html" "sidebar links $path"
+    grep_check "href=\"$path\"" "$DIST/index.html" "landing links $path"
+  done
+  grep_check 'id="pro"' "$DIST/index.html" "landing hosted app section present"
+  grep_check "href=\"$APP_SIGNUP&amp;utm_medium=landing" "$DIST/index.html" "landing signup link carries UTM"
+  grep_check "data-app-signup=\"$APP_SIGNUP&amp;utm_medium=url_audit" "$DIST/index.html" "audit report gets the signup URL for 'Track this page weekly'"
+  grep_check "href=\"$APP_SIGNUP&amp;utm_medium=pricing" "$P" "pricing signup link carries UTM"
+  grep_check "href=\"$APP_SIGNUP&amp;utm_medium=docs" "$C" "hosted app docs signup link carries UTM"
+  grep_check '"@type": "Product"' "$P" "Product JSON-LD on /pricing/"
+  grep_check '"price": "29.00"' "$P" "founding price in the Offer JSON-LD"
+  grep_check '"@type": "FAQPage"' "$P" "FAQPage JSON-LD on /pricing/"
+  for text in '\$29/month' '\$49/month' 'first 100 customers' 'id="what-does-via-api-mean"' 'id="what-counts-as-a-citation-and-what-as-a-mention"' 'id="why-weekly-and-not-daily"' 'customer portal' 'pip install egeo' 'deploy/cloud/'; do
+    grep_check "$text" "$P" "/pricing/ has: ${text//\\/}"
+  done
+  for text in 'Being launched' '/mcp' 'deploy/cloud/' 'billing is off' 'email link'; do
+    grep_check "$text" "$C" "/docs/cloud/ has: $text"
+  done
+  if [ "${PUBLIC_AUDIT_ENABLED:-}" = "true" ]; then
+    if grep -q 'Track this page weekly' "$DIST/index.html" "$DIST"/_astro/*.js 2>/dev/null; then
+      echo "PASS  audit report script renders 'Track this page weekly'"
+    else
+      echo "FAIL  audit report script lacks 'Track this page weekly'"
+      fail=1
+    fi
+  fi
+  # honest copy: no invented urgency, superlatives or social proof on the new pages
+  copy_ok=1
+  for page in "$P" "$C"; do
+    for word in 'limited time' 'act now' 'hurry' 'spots left' 'only a few' 'industry-leading' 'best-in-class' 'world-class' 'trusted by' 'guaranteed'; do
+      if grep -qi "$word" "$page" 2>/dev/null; then
+        echo "FAIL  '$word' found in ${page#"$DIST"}"
+        copy_ok=0
+        fail=1
+      fi
+    done
+  done
+  [ "$copy_ok" -eq 1 ] && echo "PASS  no invented urgency or unbacked superlatives on /pricing/ and /docs/cloud/"
+  if command -v python3 >/dev/null 2>&1; then
+    if python3 - "$P" "$C" <<'PY'
+import json, re, sys
+for path in sys.argv[1:]:
+    html = open(path, encoding="utf-8").read()
+    blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
+    assert blocks, f"no JSON-LD in {path}"
+    for b in blocks:
+        json.loads(b)
+PY
+    then
+      echo "PASS  JSON-LD on /pricing/ and /docs/cloud/ parses"
+    else
+      echo "FAIL  JSON-LD on /pricing/ or /docs/cloud/ does not parse"
+      fail=1
+    fi
+  fi
+else
+  if [ -e "$P" ] || [ -e "$C" ]; then
+    echo "FAIL  /pricing/ or /docs/cloud/ built although PUBLIC_APP_ENABLED is not true"
+    fail=1
+  else
+    echo "PASS  /pricing/ and /docs/cloud/ left out (PUBLIC_APP_ENABLED not true)"
+  fi
+  # any built file: pages, sidebar, llms.txt, llms-full.txt, sitemap, scripts
+  if grep -rqE 'egeoagents\.com/(pricing|docs/cloud)/|href="/(pricing|docs/cloud)/' "$DIST"; then
+    echo "FAIL  link, sidebar entry, sitemap or llms line for /pricing/ or /docs/cloud/ built although PUBLIC_APP_ENABLED is not true"
+    fail=1
+  else
+    echo "PASS  no link, sidebar entry, sitemap or llms line for /pricing/ or /docs/cloud/ (PUBLIC_APP_ENABLED not true)"
+  fi
+  if grep -rq 'app\.egeoagents\.com' "$DIST"; then
+    echo "FAIL  link to app.egeoagents.com built although PUBLIC_APP_ENABLED is not true"
+    fail=1
+  else
+    echo "PASS  no link to app.egeoagents.com (PUBLIC_APP_ENABLED not true)"
+  fi
+  if grep -qE 'id="pro"|data-app-signup' "$DIST/index.html"; then
+    echo "FAIL  landing hosted app section or audit signup hook built although PUBLIC_APP_ENABLED is not true"
+    fail=1
+  else
+    echo "PASS  no landing hosted app section or audit signup hook (PUBLIC_APP_ENABLED not true)"
   fi
 fi
 for link in /docs/how-it-works/ /research/ /guides/track-ai-citations/; do

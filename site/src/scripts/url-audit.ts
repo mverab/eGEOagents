@@ -249,16 +249,41 @@ function renderRewrite(rw: Rewrite, source: Report['query_source']): HTMLElement
 	return box;
 }
 
-function renderCtas(url: string): HTMLElement {
+/**
+ * "Track this page weekly" link to the hosted app's signup, with the audited page as
+ * ?url=. The base URL (with its UTM) comes from #audit-report[data-app-signup], which the
+ * landing page sets only when built with PUBLIC_APP_ENABLED=true; without it, no link.
+ */
+export function trackUrl(signupBase: string | undefined, pageUrl: string): string | null {
+	if (!signupBase) return null;
+	try {
+		const u = new URL(signupBase);
+		u.searchParams.set('url', pageUrl);
+		return u.toString();
+	} catch {
+		return null;
+	}
+}
+
+function renderCtas(url: string, trackHref: string | null): HTMLElement {
 	return el('div', { class: 'ua-ctas' }, [
-		el('p', { text: 'Fix the rest yourself, or have it done:' }),
+		el('p', { text: trackHref ? 'Fix the rest yourself, track it, or have it done:' : 'Fix the rest yourself, or have it done:' }),
 		chip('pip install egeo'),
 		chip(`/geo ${url}`),
-		el('a', { class: 'ua-service', text: 'GEO Audit & Implementation — $199 →', attrs: { href: SERVICE_URL } }),
+		trackHref
+			? el('div', { class: 'ua-track-wrap' }, [
+					el('a', { class: 'ua-service ua-track', text: 'Track this page weekly →', attrs: { href: trackHref } }),
+					el('p', {
+						class: 'ua-note',
+						text: 'Pro, the hosted app: your prompts on ChatGPT, Perplexity, Google AI Overviews and Gemini every week. $29/month founding price for the first 100 customers, $49 list.',
+					}),
+				])
+			: null,
+		el('a', { class: trackHref ? 'ua-service ua-service-alt' : 'ua-service', text: 'GEO Audit & Implementation — $199 →', attrs: { href: SERVICE_URL } }),
 	]);
 }
 
-function renderReport(r: Report): HTMLElement {
+function renderReport(r: Report, signupBase?: string): HTMLElement {
 	const expires = new Date(r.expires_at);
 	const share = el('button', { class: 'ua-copy', text: 'copy link', attrs: { type: 'button' } });
 	share.addEventListener('click', async () => {
@@ -288,7 +313,7 @@ function renderReport(r: Report): HTMLElement {
 			}),
 			renderRewrite(r.rewrite, r.query_source),
 		]),
-		renderCtas(r.url),
+		renderCtas(r.url, trackUrl(signupBase, r.final_url || r.url)),
 	]);
 }
 
@@ -318,7 +343,7 @@ export function initUrlAudit(): void {
 		if (fallback) status.appendChild(el('span', {}, [document.createTextNode(' '), copyButton('pip install egeo')]));
 	};
 	const show = (report: Report) => {
-		outBody.replaceChildren(renderReport(report));
+		outBody.replaceChildren(renderReport(report, out.dataset.appSignup));
 		out.hidden = false;
 		history.replaceState(null, '', `#audit=${encodeURIComponent(report.id)}`);
 		out.scrollIntoView({ behavior: 'smooth', block: 'start' });

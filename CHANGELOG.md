@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.5.5] - 2026-12-24
+
+### Changed
+- URL audit (`egeo/url_audit.py`): a missing `/llms.txt` (HTTP 404 or HTML soft 404) is now `pass` with no `fix` and a note in `evidence` that the file is optional, instead of `fail`. Google states it is not required for its generative search experiences (openspec `update-audit-llms-txt-optional`).
+- README is shorter and drops the "Rank #1" banner, the links to the disabled GitHub Discussions and the unbacked "Research-backed / Production-ready" claims. The command table, glossary and repository layout moved to `docs/`. The landing page's fallback star and fork counts are current.
+
 ## [2.5.4] - 2026-12-21
 
 ### Changed

@@ -172,6 +172,55 @@ geo-output/
 
 ---
 
+## Repository Layout
+
+```
+.claude/
+├── CLAUDE.md                    # System knowledge base
+├── output-styles/
+│   └── geo-optimizer.md         # Formatting mode
+├── agents/
+│   ├── geo-analyzer.md          # Content analysis
+│   ├── geo-rewriter.md          # Content optimization
+│   ├── geo-ranker.md            # Ranking simulation
+│   └── geo-indexer.md           # Schema generation
+├── skills/
+│   ├── competitive-analysis/    # Auto-triggered competitor analysis
+│   ├── content-scoring/         # Auto-triggered scoring
+│   ├── schema-generator/        # Auto-triggered schema
+│   ├── validation-doctor/       # Dependency and setup checks
+│   └── geo-loop/                # Loop-mode run contract
+└── commands/
+    ├── geo.md                   # Main command
+    ├── geo-audit.md
+    ├── geo-optimize.md
+    ├── geo-batch.md
+    ├── geo-report.md
+    ├── geo-compete.md
+    └── geo-loop.md
+
+egeo/                            # Standalone CLI package
+├── cli.py                       # `egeo` entrypoint
+├── pipeline.py                  # Full optimize pipeline
+├── fidelity.py                  # Deterministic fidelity gate
+├── gaps.py                      # `egeo fix-gaps`
+├── url_audit.py                 # Public URL audit core
+├── loop.py                      # `egeo loop run|collect|doctor|decide|mark`
+├── workspace.py                 # $EGEO_HOME resolution + bootstrap
+└── substrate_lint.py            # SUBSTRATE.md enforcement
+
+collectors/                      # Deterministic, LLM-free senses
+├── README.md                    # The collector contract
+├── serp.py                      # Search result snapshots
+├── ai_overview.py               # Google AI Overview citation snapshots
+├── page.py                      # Page snapshots
+└── fixtures/                    # Offline test data
+
+SUBSTRATE.md                     # Workspace/artifact contract
+```
+
+---
+
 ## See Also
 
 - [Getting Started](getting-started.md) — Step-by-step tutorial

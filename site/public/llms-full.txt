@@ -30,7 +30,7 @@ Standalone Python CLI:
 Claude Code skills:
     npx skills add https://github.com/mverab/eGEOagents
 
-## CLI (egeo, v2.5.4)
+## CLI (egeo, v2.5.5)
 
 Subcommands: optimize, fix-gaps, evaluate, optimize-prompts, runtimes, loop.
 
@@ -78,6 +78,8 @@ geo-optimizer-skill (Auriti-Labs, 895 stars, MIT): CLI + Python library + MCP + 
 
 - https://egeoagents.com/ — landing
 - https://egeoagents.com/docs/getting-started/
+- https://egeoagents.com/docs/cloud/ — hosted app (open core): what it does, quick start, self-hosting from cloud/ and deploy/cloud/ with your own engine keys (billing off without Stripe keys), API tokens and the MCP endpoint /mcp
+- https://egeoagents.com/pricing/ — one plan, Pro: $29/month founding price for the first 100 customers (kept while subscribed), $49/month list, yearly at 10x monthly; up to 3 projects, 50 prompts, ChatGPT (OpenAI web search), Perplexity, Google AI Overviews and Gemini checked weekly via APIs plus 10 manual runs a month, 5 competitors per project, share of voice and 12 months of history with sample sizes and 95% intervals, email alerts and a weekly digest, 20 fidelity-checked fixes a month re-measured after deployment (observational), API and MCP access, unlimited seats. Free: the CLI and self-hosting the app with your own keys
 - https://egeoagents.com/docs/how-it-works/
 - https://egeoagents.com/docs/cli/
 - https://egeoagents.com/docs/mcp-server/

@@ -1,0 +1,183 @@
+---
+title: Pricing
+description: "E-GEO pricing: the open-source CLI is free; the hosted app has one plan, Pro, at $29/month for the first 100 customers and $49/month after that, with weekly AI-search citation tracking on four engines."
+head:
+  - tag: script
+    attrs:
+      type: application/ld+json
+    content: |
+      {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": "E-GEO Pro (hosted app)",
+        "description": "Weekly AI-search citation tracking on ChatGPT, Perplexity, Google AI Overviews and Gemini, with competitor share of voice, 12 months of history, email alerts, fixes that pass a fidelity check, and API and MCP access.",
+        "brand": {"@type": "Brand", "name": "E-GEO"},
+        "url": "https://egeoagents.com/pricing/",
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Pro, founding price for the first 100 customers",
+            "price": "29.00",
+            "priceCurrency": "USD",
+            "url": "https://app.egeoagents.com/signup",
+            "priceSpecification": {"@type": "UnitPriceSpecification", "price": "29.00", "priceCurrency": "USD", "unitCode": "MON", "billingDuration": "P1M"}
+          },
+          {
+            "@type": "Offer",
+            "name": "Pro, list price",
+            "price": "49.00",
+            "priceCurrency": "USD",
+            "url": "https://app.egeoagents.com/signup",
+            "priceSpecification": {"@type": "UnitPriceSpecification", "price": "49.00", "priceCurrency": "USD", "unitCode": "MON", "billingDuration": "P1M"}
+          }
+        ]
+      }
+  - tag: script
+    attrs:
+      type: application/ld+json
+    content: |
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What does \"via API\" mean?",
+            "acceptedAnswer": {"@type": "Answer", "text": "Pro asks each engine through an API, not through its consumer app. ChatGPT answers come from OpenAI's API with web search, Perplexity answers from its Sonar API and Gemini answers from Google's Gemini API with Google Search grounding. Google has no API for AI Overviews, so they come from a search-results data provider that records the Overview shown for the query. API answers can differ from what a person sees in the apps, which can use other models, location, personalization and chat history. The dashboard marks these answers \"via API\"."}
+          },
+          {
+            "@type": "Question",
+            "name": "What counts as a citation, and what as a mention?",
+            "acceptedAnswer": {"@type": "Answer", "text": "A citation is a link to your domain among the sources the engine returns with its answer (www. is ignored). A mention is your brand named in the answer text: one of the brand terms you set for the project, matched as a whole word, ignoring case. An answer can mention you without citing you, or cite you without naming you, so Pro counts them separately."}
+          },
+          {
+            "@type": "Question",
+            "name": "Why weekly and not daily?",
+            "acceptedAnswer": {"@type": "Answer", "text": "Every engine call costs money. 50 prompts on 4 engines once a week is about 860 answers a month, which fits the price; daily checks would cost about seven times as much. Answers also vary from run to run, so a trend over weeks with its sample size says more than one day's answer. Daily tracking does notice a change sooner; after you change a page, use one of the 10 manual runs a month instead of waiting."}
+          },
+          {
+            "@type": "Question",
+            "name": "Will Pro get my site cited?",
+            "acceptedAnswer": {"@type": "Answer", "text": "No tool can make an engine cite a page. Pro measures whether the engines cite you, shows who they cite instead, and offers fixes that pass the fidelity gate: no claim or urgency added, no link or number lost. The re-measurement after a fix is observational: it shows what changed after you deployed it, not proof that the fix caused it."}
+          },
+          {
+            "@type": "Question",
+            "name": "How do I cancel?",
+            "acceptedAnswer": {"@type": "Answer", "text": "Open the billing page in the app, which takes you to Stripe's customer portal. There you can cancel, update your payment method and see your invoices. Pro stays active until the end of the period you have paid for, and you are not charged again. The founding price belongs to the subscription: if you cancel and subscribe again later, the price at that time applies."}
+          },
+          {
+            "@type": "Question",
+            "name": "Can I run the app myself instead?",
+            "acceptedAnswer": {"@type": "Answer", "text": "Yes. The app's code is MIT-licensed, in cloud/ and deploy/cloud/ of the E-GEO repository. Run it with your own engine keys; with no Stripe keys, billing is off and every feature is available. You pay the engine providers directly."}
+          }
+        ]
+      }
+---
+
+import { Card, CardGrid, LinkButton } from '@astrojs/starlight/components';
+import { AUDIT_ENABLED, signupUrl } from '../../lib/hosted-app';
+
+E-GEO is open core. The toolkit is free and MIT-licensed, and so is the code of the hosted app. What you pay for is the hosted app at app.egeoagents.com: engine keys included, runs on a schedule, history, alerts and upkeep. There is one plan.
+
+<CardGrid>
+<Card title="Pro" icon="star">
+
+**$29/month**: founding price for the first 100 customers, kept for as long as you stay subscribed.
+
+**$49/month** list price after that. Yearly billing costs 10× the monthly price: $290 a year at the founding price, $490 at list.
+
+<LinkButton href={signupUrl('pricing', 'plan_card')} icon="right-arrow">Start with Pro</LinkButton>
+
+</Card>
+<Card title="Free" icon="open-book">
+
+The `egeo` CLI and the Claude Code skills, MIT-licensed. Running the hosted app on your own server with your own engine keys is free too: billing stays off.
+
+<LinkButton href="/docs/getting-started/" variant="secondary">Install the CLI</LinkButton>
+
+</Card>
+</CardGrid>
+
+Prices are in US dollars.
+
+## What Pro includes
+
+| | Pro |
+|---|---|
+| **Projects** | Up to 3, one domain each |
+| **Prompts** | 50 in total, across your projects |
+| **Engines** | ChatGPT (OpenAI web search), Perplexity, Google AI Overviews and Gemini |
+| **Schedule** | Every prompt on every engine once a week, plus 10 manual runs a month |
+| **Competitors** | Up to 5 per project, compared by share of voice |
+| **Metrics** | Visibility, citation rate, share of voice and citation position per engine. Every figure shows how many answers it comes from, and every rate a 95% interval |
+| **History** | 12 months |
+| **Alerts** | An email when a prompt gains or loses a citation on an engine, and a weekly digest |
+| **Fixes** | 20 a month: section rewrites that pass the fidelity gate, re-measured after you deploy them, labelled observational |
+| **API and MCP** | A REST API and an MCP server, with tokens per account |
+| **Seats** | Unlimited |
+
+A fix is kept only if it passes the same deterministic fidelity gate as `egeo fix-gaps`: no promotional claim or urgency added, and no link, number, table row or code block lost or added. How the app works, step by step: [Hosted App docs](/docs/cloud/).
+
+## Free, forever
+
+<ul>
+	<li><strong>The CLI and Claude Code skills.</strong> <code>pip install egeo</code>: analysis, rewrites under the same fidelity rules, JSON-LD schema, <code>fix-gaps</code> for a tracker's citation report, the evaluation harness and loop mode. Bring your own model key, or none in mock mode. <a href="/docs/getting-started/">Getting started</a>.</li>
+	{AUDIT_ENABLED && <li><strong>The free URL audit.</strong> Paste a URL on the <a href="/">home page</a>: seven technical checks, the 10 GEO features as a heuristic and one section rewritten. No account, no email. <a href="/docs/url-audit/">How the audit works</a>.</li>}
+	<li><strong>Self-hosting the app.</strong> The code is in <code>cloud/</code> and <code>deploy/cloud/</code> of the <a href="https://github.com/mverab/eGEOagents">repository</a>. Use your own engine keys; with no Stripe keys, billing is off and every feature is on. <a href="/docs/cloud/#self-hosting">Self-hosting</a>.</li>
+</ul>
+
+## Done for you, one time
+
+**GEO Audit & Implementation: $199, one time.** A full GEO/AEO audit report of your site, one priority page rewritten, and a JSON-LD schema pack plus llms.txt for your domain, delivered within 5 business days. [Book the audit](https://buy.stripe.com/dRm5kD7CrcPs8ILaco3Ru0j?utm_source=egeoagents&utm_medium=pricing&utm_campaign=geo_audit).
+
+## How Pro compares
+
+On 2026-12-24, entry plans of hosted AI-visibility trackers were listed from about $20 to $99 a month: for example Rankscale Essentials at $20 (credit-based), Otterly.AI Lite at $29 and the Semrush AI Visibility Toolkit at $99 per domain. They count prompts, engines and check frequency differently, and several check daily where Pro checks weekly, so compare them on the same prompts before you choose. What Pro adds to tracking is the next step: fixes that pass the fidelity gate, re-measured after you deploy them. More trackers, including open-source ones: [how to track AI citations](/guides/track-ai-citations/).
+
+## FAQ
+
+### What does "via API" mean?
+
+Pro asks each engine through an API, not through its consumer app. ChatGPT answers come from OpenAI's API with web search, Perplexity answers from its Sonar API and Gemini answers from Google's Gemini API with Google Search grounding. Google has no API for AI Overviews, so they come from a search-results data provider that records the Overview shown for the query. Google does not show an AI Overview for every query.
+
+API answers can differ from what a person sees in the ChatGPT, Perplexity or Gemini apps, which can use other models, location, personalization and chat history. The dashboard marks these answers "via API". Read the numbers as a consistent sample to compare over time, not as a copy of what each of your customers sees.
+
+### What counts as a citation, and what as a mention?
+
+A **citation** is a link to your domain among the sources the engine returns with its answer, taken from the API's citation fields (`www.` is ignored). A **mention** is your brand named in the answer text: one of the brand terms you set for the project, matched as a whole word, ignoring case.
+
+An answer can mention you without citing you, or cite you without naming you, so Pro counts them separately. Our own [case study](/case-study/) has examples of both.
+
+### Why weekly and not daily?
+
+Every engine call costs money. 50 prompts on 4 engines once a week is about 860 answers a month, which fits the price; daily checks would cost about seven times as much. Answers also vary from run to run, so a trend over weeks, with its sample size, says more than one day's answer.
+
+Daily tracking does notice a change sooner. After you change a page, use one of the 10 manual runs a month instead of waiting for the next weekly run.
+
+### Why does every number come with an interval?
+
+Because 3 citations in 8 answers is weaker evidence than 30 in 80. Every rate shows how many answers it comes from and a 95% Wilson interval. An engine call that fails (an error, a timeout, a quota) is stored as missing and left out of the rates, not counted as "not cited".
+
+### Will Pro get my site cited?
+
+No tool can make an engine cite a page. Pro measures whether the engines cite you, shows who they cite instead, and offers fixes that pass the fidelity gate: no claim or urgency added, no link or number lost. A rewrite that still breaks the fidelity rules after one repair attempt is withheld, with the rules it broke. When you mark a fix as deployed, Pro compares the prompt's visibility in the runs before and after, with the number of answers in each window. That comparison is **observational**: engines change for many reasons, so it shows what changed after you deployed the fix, not proof that the fix caused it.
+
+### How do I cancel?
+
+Open the billing page in the app, which takes you to Stripe's customer portal. There you can cancel, update your payment method and see your invoices. Pro stays active until the end of the period you have paid for, and you are not charged again.
+
+The founding price belongs to the subscription: if you cancel and subscribe again later, the price at that time applies. If a payment fails, tracking continues for 7 days, then pauses; your data stays readable.
+
+### Can I export or delete my data?
+
+Yes. You can download all of your account's data as JSON, and delete the account, which removes its projects, runs, fixes and API tokens and cancels the subscription. The only personal data the app keeps is your email address, and it has no third-party trackers.
+
+### Can I run the app myself instead?
+
+Yes. The app's code is MIT-licensed, in `cloud/` and `deploy/cloud/` of the [E-GEO repository](https://github.com/mverab/eGEOagents). Run it with your own engine keys; with no Stripe keys, billing is off and every feature is available. You pay the engine providers directly. See [self-hosting](/docs/cloud/#self-hosting).
+
+### Who runs the hosted app?
+
+The maintainer of the open-source E-GEO toolkit. The project builds on published GEO research, including the E-GEO paper ([arXiv:2511.20867](https://arxiv.org/abs/2511.20867)), and is independent of that paper's authors.
+
+<LinkButton href={signupUrl('pricing', 'faq_end')} icon="right-arrow">Start with Pro</LinkButton>

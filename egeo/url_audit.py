@@ -601,17 +601,25 @@ def check_ai_crawler_access(robots: Optional[FetchResult], error: str, page_url:
 
 
 def check_llms_txt(llms: Optional[FetchResult], error: str) -> Dict[str, Any]:
+    """Check ``/llms.txt``, which is optional.
+
+    A missing file (HTTP 404 or an HTML soft 404) is ``pass`` with a note, not ``fail``:
+    Google states it is not required for its generative search experiences.
+    """
     cid = "llms_txt"
-    fix = "Publish /llms.txt (llmstxt.org format): a short Markdown summary of the site with links to its key pages."
+    optional_note = (
+        "Optional: Google states /llms.txt is not required for its generative search experiences; "
+        "you can still publish a short Markdown summary at /llms.txt (llmstxt.org format) for tools that read it."
+    )
     if llms is None:
         return _check(cid, "unverifiable", f"/llms.txt could not be fetched ({error}).")
     is_html = "html" in (llms.content_type or "").lower()
     if llms.status == 200 and not is_html:
         return _check(cid, "pass", f"/llms.txt found ({llms.content_type or 'no content type'}).")
     if llms.status == 404:
-        return _check(cid, "fail", "/llms.txt not found (HTTP 404).", fix)
+        return _check(cid, "pass", f"/llms.txt not found (HTTP 404). {optional_note}")
     if llms.status == 200 and is_html:
-        return _check(cid, "fail", "/llms.txt returns an HTML page (likely a soft 404).", fix)
+        return _check(cid, "pass", f"/llms.txt returns an HTML page (likely a soft 404). {optional_note}")
     return _check(cid, "unverifiable", f"/llms.txt returned HTTP {llms.status}.")
 
 

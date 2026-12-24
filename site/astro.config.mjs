@@ -12,16 +12,29 @@ const ogImage = 'https://egeoagents.com/og-image.png';
 const auditEnabled = process.env.PUBLIC_AUDIT_ENABLED === 'true';
 const AUDIT_DOCS_PATH = '/docs/url-audit/';
 
-/** Removes the audit docs line from the built llms.txt while the audit is off. */
-const auditLlmsTxt = {
-	name: 'egeo-audit-llms-txt',
+// Hosted app (openspec add-hosted-app): /pricing/, /docs/cloud/, their sidebar entries,
+// their llms.txt and llms-full.txt lines and every link to app.egeoagents.com ship only
+// when the app is live. Same mechanism as the audit; verify.sh checks both states.
+const appEnabled = process.env.PUBLIC_APP_ENABLED === 'true';
+const APP_PATHS = ['/pricing/', '/docs/cloud/'];
+
+/** Paths whose lines are removed from the built llms.txt and llms-full.txt. */
+const gatedPaths = [...(auditEnabled ? [] : [AUDIT_DOCS_PATH]), ...(appEnabled ? [] : APP_PATHS)];
+
+/** Removes the llms.txt / llms-full.txt lines of pages that this build leaves out. */
+const gatedLlmsTxt = {
+	name: 'egeo-gated-llms-txt',
 	hooks: {
 		'astro:build:done': async ({ dir }) => {
-			if (auditEnabled) return;
-			const file = new URL('llms.txt', dir);
-			const text = await readFile(file, 'utf8');
-			const kept = text.split('\n').filter((line) => !line.includes(AUDIT_DOCS_PATH));
-			await writeFile(file, kept.join('\n'));
+			if (gatedPaths.length === 0) return;
+			for (const name of ['llms.txt', 'llms-full.txt']) {
+				const file = new URL(name, dir);
+				const text = await readFile(file, 'utf8');
+				const kept = text
+					.split('\n')
+					.filter((line) => !gatedPaths.some((path) => line.includes(`https://egeoagents.com${path}`)));
+				await writeFile(file, kept.join('\n'));
+			}
 		},
 	},
 };
@@ -79,6 +92,12 @@ export default defineConfig({
 					items: [
 						{ label: 'Getting Started', slug: 'docs/getting-started' },
 						...(auditEnabled ? [{ label: 'Free URL Audit', slug: 'docs/url-audit' }] : []),
+						...(appEnabled
+							? [
+									{ label: 'Hosted App', slug: 'docs/cloud' },
+									{ label: 'Pricing', slug: 'pricing' },
+								]
+							: []),
 						{ label: 'How It Works', slug: 'docs/how-it-works' },
 						{ label: 'CLI Reference', slug: 'docs/cli' },
 						{ label: 'MCP-Based Validation', slug: 'docs/mcp-server' },
@@ -119,6 +138,6 @@ export default defineConfig({
 			],
 		}),
 		sitemap(),
-		auditLlmsTxt,
+		gatedLlmsTxt,
 	],
 });
