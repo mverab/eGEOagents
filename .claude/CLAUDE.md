@@ -8,7 +8,7 @@ You are operating the E-GEO system—a GEO toolkit for SaaS, B2B, and B2C websit
 Generative Engine Optimization (GEO) is the practice of optimizing content to rank higher in AI-powered search engines like ChatGPT, Perplexity, Claude, and Gemini. Unlike traditional SEO, GEO focuses on how LLMs perceive, understand, and recommend content.
 
 ### The 10 Universal GEO Features
-Based on E-GEO research, these features consistently improve AI-engine rankings:
+The first version of the E-GEO paper (arXiv:2511.20867, v1) found these features in the rewriting prompts that moved products up an LLM ranking:
 
 1. **Ranking Emphasis** - State plainly who or what the page is best for ("Best for …"); no superlative the page cannot back
 2. **User Intent Alignment** - Directly address what users are looking for
@@ -21,11 +21,11 @@ Based on E-GEO research, these features consistently improve AI-engine rankings:
 9. **Scannable Format** - Headings, bullets, clear structure
 10. **Factual Accuracy** - Never fabricate; LLMs penalize inaccuracies
 
-### Key Research Findings
-- Heuristics alone don't work—optimization beats all 15 common tactics
-- "Competitive" framing has highest initial impact (+0.71 rank improvement)
-- Optimized prompts converge to similar patterns regardless of starting point
-- One universal strategy exists for effective GEO
+### Key Research Findings (E-GEO paper, NeurIPS 2026 version)
+- Hand-written heuristics are unreliable: only 4 of 15 matched or beat a one-line "optimize my description" prompt across five LLM re-rankers
+- Optimization beats all 15 heuristics by a substantial margin and transfers to engines held out of training
+- Optimized prompts converge on one playbook: ranking objective, user intent, keywords and synonyms, scannable structure, factuality
+- Under a simple in-prompt defense, gains reflect genuine content improvement; the authors treat superlatives and fabricated evidence as attacks
 
 ### Fidelity Rules (they win over any feature)
 Every rewrite keeps every link, number, table row and code block of the original, keeps at

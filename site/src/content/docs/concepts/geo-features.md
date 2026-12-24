@@ -13,12 +13,13 @@ head:
         "description": "The 10 research-derived GEO features with implementation guidance — the checklist E-GEO's analyzer scores against.",
         "url": "https://egeoagents.com/concepts/geo-features/",
         "datePublished": "2026-08-11",
+        "dateModified": "2026-12-24",
         "author": {"@type": "Person", "name": "Miguel Vera", "sameAs": ["https://github.com/mverab"]},
         "citation": "https://arxiv.org/abs/2511.20867"
       }
 ---
 
-The E-GEO research preprint ([arXiv:2511.20867](https://arxiv.org/abs/2511.20867)), building on the Princeton GEO study ([Aggarwal et al., KDD 2024](https://arxiv.org/abs/2311.09735)), identifies 10 content features that consistently appear in content that AI answer engines rank and cite highly. These are the same 10 features E-GEO's analyzer scores — the list below is the canonical definition used by the code.
+The first version of the E-GEO paper ([arXiv:2511.20867](https://arxiv.org/abs/2511.20867), now at NeurIPS 2026), building on the Princeton GEO study ([Aggarwal et al., KDD 2024](https://arxiv.org/abs/2311.09735)), found these 10 features in the rewriting prompts that moved products up an LLM ranking. These are the same 10 features E-GEO's analyzer scores — the list below is the canonical definition used by the code. The NeurIPS version revised the list toward keywords, structure, use cases and FAQs; see [Research](/research/).
 
 Most GEO tools score a subset of these features and stop there; E-GEO's analyzer scores all ten and its rewriter optimizes against them directly.
 
@@ -94,4 +95,4 @@ egeo optimize path/to/page.md
 
 ---
 
-**In short:** 10 research-derived features — ranking emphasis, user intent, competitive differentiation, social proof, narrative, authority, USPs, urgency, scannability, factual accuracy — predict citability better than any single trick, and they interact. **E-GEO** scores all 10 and rewrites for the weakest three: [github.com/mverab/eGEOagents](https://github.com/mverab/eGEOagents).
+**In short:** 10 research-derived features — ranking emphasis, user intent, competitive differentiation, social proof, narrative, authority, USPs, urgency, scannability, factual accuracy — from the E-GEO paper's first version, where optimized prompts showing them outperformed hand-written heuristics. **E-GEO** scores all 10 and rewrites for the weakest three: [github.com/mverab/eGEOagents](https://github.com/mverab/eGEOagents).

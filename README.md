@@ -78,7 +78,7 @@ egeo fix-gaps gaps.json --project project.yaml --dry-run                        
 
 Also known as **AI SEO** or **LLM SEO**, GEO is the practice of optimizing content so that generative AI engines can crawl, understand, cite, and recommend it. E-GEO automates this entire process.
 
-Based on the [E-GEO research preprint](https://arxiv.org/abs/2511.20867) (arXiv:2511.20867), it applies **10 research-derived features** — including competitive framing, citation optimization, structured data, and semantic density improvements — as documented in the paper's experiments.
+Based on the [E-GEO paper](https://arxiv.org/abs/2511.20867) (Bagga et al., NeurIPS 2026; arXiv:2511.20867), it applies **10 research-derived features** — including competitive differentiation, user intent, social proof, and scannability.
 
 - ✅ **No learning curve** — One command to optimize
 - ✅ **Research-backed** — Based on published GEO research
@@ -218,19 +218,22 @@ geo-output/
 
 ## 🎯 Results: Backed by Research
 
-E-GEO is grounded in the research described in the [E-GEO preprint](https://arxiv.org/abs/2511.20867) (arXiv:2511.20867), building on foundational work by [Aggarwal et al. (Princeton, KDD 2024)](https://arxiv.org/abs/2311.09735) — the original study that defined Generative Engine Optimization as a discipline.
+E-GEO is grounded in [*E-GEO: A Testbed for Generative Engine Optimization in E-Commerce*](https://arxiv.org/abs/2511.20867) by Bagga, Farias, Korkotashvili, Peng and Wu (NeurIPS 2026, Evaluations & Datasets track; arXiv:2511.20867), building on foundational work by [Aggarwal et al. (Princeton, KDD 2024)](https://arxiv.org/abs/2311.09735) — the original study that defined Generative Engine Optimization as a discipline.
 
-The E-GEO paper reports that:
+The paper rewrites Amazon listings for 13,746 shopping queries and measures how far each listing moves in the ranking of five LLM re-rankers (GPT-5, Claude Sonnet 4.5, Gemini 3 Flash Preview, DeepSeek V3.2 and Llama 4 Maverick), used as stand-ins for shopping assistants. It reports that:
 
-1. **Competitive framing** produces the strongest immediate ranking lift among all GEO strategies tested.
-2. A **universal optimization strategy** (applying all 10 features together) outperforms individual heuristics by a wide margin.
-3. The **10 GEO features** (ranking emphasis, user intent matching, competitive edge, social proof, authority signals, scannability, citation density, structured data, factual language, and freshness) consistently appear in higher-ranking content across ChatGPT, Perplexity, and Gemini.
+1. **Hand-written GEO heuristics are unreliable.** Of 15 heuristic prompts, only four matched or modestly beat a one-line "optimize my description" prompt; the other eleven did worse.
+2. **Optimization beats heuristics.** A prompt meta-optimizer outperformed all 15 by a substantial margin, and its prompts transferred to the two engines held out of training.
+3. **Optimized prompts converge on one playbook:** aim for the ranking, match how users phrase their needs, use relevant keywords, structure the text for scanning, and keep the facts.
+4. **The gains are not manipulation.** The authors attacked the setup with injected instructions, fabricated evidence and superlatives; under a simple in-prompt defense, GEO gains reflect genuine content improvement.
+
+E-GEO's ten scoring features are the ones the paper's first version (v1, November 2025, a single GPT-4o re-ranker) found in its optimized prompts. In that version the *competitive* prompt was the best of the 15 heuristics (+0.71 positions); in the NeurIPS version, across five engines, it gained +0.03, and the paper scores a revised list of ten prompt features.
 
 | Feature | What E-GEO Does |
 |---------|-----------------|
 | **Ranking Emphasis** | States plainly who the page is best for, with no superlative it can't back |
 | **User Intent** | Directly answers what users are looking for |
-| **Competitive Edge** | Makes the differences your page already states explicit |
+| **Competitive Differentiation** | Makes the differences your page already states explicit |
 | **Social Proof** | Integrates trust signals and testimonials |
 | **Authority** | Surfaces verifiable specifics: credentials, sources, dates |
 | **Scannability** | Structures for easy AI parsing |
