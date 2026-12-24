@@ -17,15 +17,15 @@ def export_account(conn: sqlite3.Connection, account_id: str) -> Dict[str, Any]:
     account = conn.execute("SELECT id, email, created_at, last_login_at FROM accounts WHERE id = ?", (account_id,)).fetchone()
     if account is None:
         raise LookupError(account_id)
-    projects = _rows(conn, "SELECT * FROM projects WHERE account_id = ? ORDER BY created_at", account_id)
+    projects = _rows(conn, "SELECT * FROM projects WHERE account_id = ? ORDER BY created_at, rowid", account_id)
     for project in projects:
         pid = project["id"]
         project["brand_terms"] = json.loads(project["brand_terms"] or "[]")
         project["competitors"] = _rows(conn, "SELECT id, domain, created_at FROM competitors WHERE project_id = ?", pid)
         project["prompts"] = _rows(conn, "SELECT id, text, created_at FROM prompts WHERE project_id = ?", pid)
-        runs = _rows(conn, "SELECT * FROM runs WHERE project_id = ? ORDER BY created_at", pid)
+        runs = _rows(conn, "SELECT * FROM runs WHERE project_id = ? ORDER BY created_at, rowid", pid)
         for run in runs:
-            answers = _rows(conn, "SELECT * FROM answers WHERE run_id = ? ORDER BY created_at, id", run["id"])
+            answers = _rows(conn, "SELECT * FROM answers WHERE run_id = ? ORDER BY created_at, rowid", run["id"])
             for answer in answers:
                 answer["cited_urls"] = json.loads(answer["cited_urls"] or "[]")
                 answer["domains"] = _rows(

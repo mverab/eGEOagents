@@ -72,31 +72,41 @@ def fixes_this_month(conn: sqlite3.Connection, account_id: str, now: datetime) -
 
 
 def candidates(conn: sqlite3.Connection, project: Mapping[str, Any]) -> List[Dict[str, Any]]:
-    """Prompts the project is not cited for in its latest finished run, while other pages
-    are, with those cited URLs (the sources a fix is compared with)."""
+    """Prompts with at least one answer in the latest finished run that cites other pages
+    but not the project. ``missing_on`` lists those engines; ``sources`` are the URLs those
+    answers cite (the pages a fix is compared with). Prompts missing on more engines first."""
+    from .dashboard import engine_label, engine_order
+
     latest = conn.execute(
-        "SELECT id FROM runs WHERE project_id = ? AND status = 'done' ORDER BY created_at DESC, id DESC LIMIT 1",
+        "SELECT id FROM runs WHERE project_id = ? AND status = 'done' ORDER BY created_at DESC, rowid DESC LIMIT 1",
         (project["id"],),
     ).fetchone()
     if latest is None:
         return []
     by_prompt: Dict[str, Dict[str, Any]] = {}
     for a in conn.execute(
-        """SELECT a.prompt_id, q.text, a.cited_urls,
+        """SELECT a.prompt_id, q.text, a.engine, a.cited_urls,
                   COALESCE((SELECT d.cited FROM answer_domains d WHERE d.answer_id = a.id AND d.is_project = 1), 0) AS cited
            FROM answers a JOIN prompts q ON q.id = a.prompt_id
-           WHERE a.run_id = ? AND a.status = 'ok' ORDER BY q.created_at, a.engine""",
+           WHERE a.run_id = ? AND a.status = 'ok' ORDER BY q.created_at, q.rowid""",
         (latest["id"],),
     ):
+        if a["cited"]:
+            continue
+        others = [u for u in json.loads(a["cited_urls"] or "[]")
+                  if normalize_domain(u) and not domain_matches(normalize_domain(u), project["domain"])]
+        if not others:
+            continue
         entry = by_prompt.setdefault(a["prompt_id"], {"prompt_id": a["prompt_id"], "prompt": a["text"],
-                                                       "cited": False, "sources": []})
-        entry["cited"] = entry["cited"] or bool(a["cited"])
-        for url in json.loads(a["cited_urls"] or "[]"):
-            host = normalize_domain(url)
-            if host and not domain_matches(host, project["domain"]) and url not in entry["sources"]:
-                entry["sources"].append(url)
-    return [dict(e, sources=e["sources"][:MAX_SOURCES]) for e in by_prompt.values()
-            if not e["cited"] and e["sources"]]
+                                                       "engines": [], "sources": []})
+        entry["engines"].append(a["engine"])
+        entry["sources"].extend(u for u in others if u not in entry["sources"])
+    found = []
+    for e in by_prompt.values():
+        engines = sorted(e.pop("engines"), key=engine_order)
+        found.append(dict(e, missing_on=[engine_label(x) for x in engines], sources=e["sources"][:MAX_SOURCES]))
+    found.sort(key=lambda e: -len(e["missing_on"]))  # stable: prompt order within a tie
+    return found
 
 
 def request_fix(
@@ -165,7 +175,7 @@ def list_fixes(conn: sqlite3.Connection, account_id: str, project_id: str) -> Li
     return [dict(r) for r in conn.execute(
         """SELECT f.id, f.status, f.outcome, f.page_url, f.created_at, f.deployed_at, q.text AS prompt
            FROM fixes f JOIN projects p ON p.id = f.project_id JOIN prompts q ON q.id = f.prompt_id
-           WHERE f.project_id = ? AND p.account_id = ? ORDER BY f.created_at DESC, f.id DESC""",
+           WHERE f.project_id = ? AND p.account_id = ? ORDER BY f.created_at DESC, f.rowid DESC""",
         (project_id, account_id),
     )]
 
@@ -318,4 +328,4 @@ def process_pending(conn: sqlite3.Connection, **kwargs: Any) -> Dict[str, str]:
         (iso(kwargs.get("clock", utcnow)() - timedelta(hours=2)),),
     )
     return {r["id"]: process_fix(conn, r["id"], **kwargs) for r in conn.execute(
-        "SELECT id FROM fixes WHERE status = 'queued' ORDER BY created_at, id").fetchall()}
+        "SELECT id FROM fixes WHERE status = 'queued' ORDER BY created_at, rowid").fetchall()}

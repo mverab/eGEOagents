@@ -119,7 +119,7 @@ def load_analyses(
     rows = conn.execute(
         f"""SELECT a.id, a.engine, a.status, a.error, a.cited_urls, q.text AS prompt
             FROM answers a JOIN runs r ON r.id = a.run_id JOIN prompts q ON q.id = a.prompt_id
-            WHERE {' AND '.join(where)} ORDER BY a.created_at, a.id""",
+            WHERE {' AND '.join(where)} ORDER BY a.created_at, a.rowid""",
         args,
     ).fetchall()
     results: Dict[str, List[DomainResult]] = {}
@@ -150,14 +150,14 @@ def load_analyses(
 def citation_changes(conn: sqlite3.Connection, run_id: str) -> List[Dict[str, Any]]:
     """Prompts whose project citation flipped on an engine since the project's previous
     finished run. Missing answers on either side are not changes."""
-    run = conn.execute("SELECT project_id, created_at FROM runs WHERE id = ?", (run_id,)).fetchone()
+    run = conn.execute("SELECT rowid, project_id, created_at FROM runs WHERE id = ?", (run_id,)).fetchone()
     if run is None:
         return []
-    previous = conn.execute(
+    previous = conn.execute(  # ties on created_at fall back to insertion order, never to the random id
         """SELECT id FROM runs WHERE project_id = ? AND status = 'done' AND id != ?
-             AND (created_at < ? OR (created_at = ? AND id < ?))
-           ORDER BY created_at DESC, id DESC LIMIT 1""",
-        (run["project_id"], run_id, run["created_at"], run["created_at"], run_id),
+             AND (created_at < ? OR (created_at = ? AND rowid < ?))
+           ORDER BY created_at DESC, rowid DESC LIMIT 1""",
+        (run["project_id"], run_id, run["created_at"], run["created_at"], run["rowid"]),
     ).fetchone()
     if previous is None:
         return []

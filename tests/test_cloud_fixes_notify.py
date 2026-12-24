@@ -211,3 +211,24 @@ def test_manual_run_alerts_only_on_change_and_respects_settings(tmp_path: Path) 
     post(client, f"/projects/{project_id}/run", {})
     assert run_with_emails(env, {"openai": ScriptedEngine("openai", {})}) == []  # alerts off
     assert 'name="digest" checked' in client.get("/account").text
+
+
+def test_a_prompt_missing_on_one_engine_is_a_candidate(tmp_path: Path) -> None:
+    env = Env(tmp_path, billing_on=False)
+    client = env.client()
+    sign_in(env, client)
+    project_id = new_project(client, "acme.io")
+    post(client, f"/projects/{project_id}/prompts", {"prompts": "best crm\ncrm with email sync\ncheap crm"})
+    run_worker(env, {
+        "openai": ScriptedEngine("openai", {"best crm": ("https://acme.io/",), "crm with email sync": ("https://acme.io/",),
+                                            "cheap crm": ("https://rival.com/a",)}),
+        "perplexity": ScriptedEngine("perplexity", {"best crm": ("https://rival.com/best",), "crm with email sync": ("https://acme.io/",),
+                                                    "cheap crm": ("https://other.com/b",)}),
+    })
+    with env.db() as conn:
+        found = fixes.candidates(conn, {"id": project_id, "domain": "acme.io"})
+    assert [(c["prompt"], c["missing_on"], c["sources"]) for c in found] == [
+        ("cheap crm", ["ChatGPT (OpenAI web search)", "Perplexity"], ["https://rival.com/a", "https://other.com/b"]),
+        ("best crm", ["Perplexity"], ["https://rival.com/best"]),
+    ]
+    assert "Not cited on Perplexity. Cited there instead: https://rival.com/best" in client.get(f"/projects/{project_id}/fixes").text

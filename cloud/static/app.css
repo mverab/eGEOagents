@@ -45,3 +45,4 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 .compare pre { white-space: pre-wrap; background: #f6f8fa; padding: .75rem; border-radius: 6px; font-size: .9rem; }
 label input[type=checkbox] { width: auto; margin-right: .4rem; }
 @media (max-width: 720px) { .compare { grid-template-columns: 1fr; } }
+.detail { display: block; color: var(--muted); font-size: .8rem; }

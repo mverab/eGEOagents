@@ -117,7 +117,7 @@ def list_projects(conn: sqlite3.Connection, account_id: str) -> List[Dict[str, A
         """SELECT p.*,
                   (SELECT COUNT(*) FROM prompts q WHERE q.project_id = p.id) AS prompt_count,
                   (SELECT COUNT(*) FROM competitors c WHERE c.project_id = p.id) AS competitor_count
-           FROM projects p WHERE p.account_id = ? ORDER BY p.created_at, p.id""",
+           FROM projects p WHERE p.account_id = ? ORDER BY p.created_at, p.rowid""",
         (account_id,),
     ).fetchall()
     return [_project_dict(r) for r in rows]

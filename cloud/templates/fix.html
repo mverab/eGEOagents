@@ -3,7 +3,7 @@
 {% block content %}
 <p><a href="/projects/{{ project.id }}/fixes">← Fixes</a></p>
 <h1>{{ fix.prompt }}</h1>
-<p class="muted">Page: {{ fix.page_url }} · requested {{ fix.created_at }}</p>
+<p class="muted">Page: {{ fix.page_url }} · requested {{ fix.created_at|when }}</p>
 
 {% if fix.status in ("queued", "running") %}
 <p class="notice">This fix is being prepared. Reload in a minute.</p>
@@ -38,7 +38,7 @@
 
 {% if comparison %}
 <h2>Before and after (observational)</h2>
-<p class="muted">Deployed {{ fix.deployed_at }}. {{ comparison.note }}</p>
+<p class="muted">Deployed {{ fix.deployed_at|when }}. {{ comparison.note }}</p>
 <table>
   <thead><tr><th></th><th>Before</th><th>After</th></tr></thead>
   <tbody>

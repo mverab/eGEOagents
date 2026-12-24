@@ -76,6 +76,8 @@ def create_app(
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.globals.update(app_name=settings.app_name, billing_enabled=settings.billing_enabled)
     templates.env.filters["rate"] = dashboard.format_rate
+    templates.env.filters["rate_cell"] = dashboard.rate_cell
+    templates.env.filters["when"] = dashboard.when
     app.mount("/static", StaticFiles(directory=str(HERE / "static")), name="static")
 
     # ---- plumbing -------------------------------------------------------------------

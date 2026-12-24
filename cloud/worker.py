@@ -265,7 +265,7 @@ def run_pending(
     recover_stale(conn, clock())
     enqueue_due(conn, clock())
     outcomes: Dict[str, str] = {}
-    for row in conn.execute("SELECT id FROM runs WHERE status = 'queued' ORDER BY created_at, id").fetchall():
+    for row in conn.execute("SELECT id FROM runs WHERE status = 'queued' ORDER BY created_at, rowid").fetchall():
         status = execute_run(conn, row["id"], **kwargs)
         outcomes[row["id"]] = status
         if after_run is not None:

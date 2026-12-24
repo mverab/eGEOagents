@@ -76,7 +76,7 @@ def test_customer_journey(tmp_path: Path) -> None:
 
     # 5. Dashboard: rates with samples and intervals; the failed engine is missing, not uncited.
     page = client.get(f"/projects/{project_id}").text
-    assert "Perplexity" in page and "50% (1/2; 95% interval" in page
+    assert "Perplexity" in page and "<strong>50%</strong> <span class=\"detail\">1/2 · 95%:" in page
     assert "2 missing answers left out" in page
     digest = mailer.outbox[-1]
     assert digest.subject == "Weekly AI-search citations for acme.io"

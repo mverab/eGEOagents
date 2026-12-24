@@ -29,17 +29,17 @@
     {% for row in overview.rows %}
       <tr>
         <td>{{ row.engine }}</td>
-        <td>{{ row.metrics.citation_rate|rate }}</td>
-        <td>{{ row.metrics.visibility_rate|rate }}</td>
-        <td>{{ row.metrics.share_of_voice|rate }}</td>
+        <td>{{ row.metrics.citation_rate|rate_cell }}</td>
+        <td>{{ row.metrics.visibility_rate|rate_cell }}</td>
+        <td>{{ row.metrics.share_of_voice|rate_cell }}</td>
         <td>{% if row.metrics.mean_position.n %}{{ "%.1f"|format(row.metrics.mean_position.value) }} (n={{ row.metrics.mean_position.n }}){% else %}no data{% endif %}</td>
       </tr>
     {% endfor %}
       <tr class="total">
         <td>All engines</td>
-        <td>{{ overview.total.citation_rate|rate }}</td>
-        <td>{{ overview.total.visibility_rate|rate }}</td>
-        <td>{{ overview.total.share_of_voice|rate }}</td>
+        <td>{{ overview.total.citation_rate|rate_cell }}</td>
+        <td>{{ overview.total.visibility_rate|rate_cell }}</td>
+        <td>{{ overview.total.share_of_voice|rate_cell }}</td>
         <td>{% if overview.total.mean_position.n %}{{ "%.1f"|format(overview.total.mean_position.value) }} (n={{ overview.total.mean_position.n }}){% else %}no data{% endif %}</td>
       </tr>
     </tbody>
@@ -50,8 +50,10 @@
   <h3>Weekly citation rate</h3>
   <svg class="trend" viewBox="0 0 {{ overview.trend.width }} {{ overview.trend.height }}" role="img"
        aria-label="Weekly citation rate of {{ project.domain }} over the last 12 weeks">
-    <line x1="{{ overview.trend.pad }}" y1="{{ overview.trend.height - overview.trend.pad }}"
-          x2="{{ overview.trend.width - overview.trend.pad }}" y2="{{ overview.trend.height - overview.trend.pad }}" stroke="#d8dde3"/>
+    {% for g in overview.trend.grid %}
+    <line x1="{{ overview.trend.pad }}" y1="{{ g.y }}" x2="{{ overview.trend.width - overview.trend.pad }}" y2="{{ g.y }}" stroke="#e6e9ed"/>
+    <text x="2" y="{{ g.y + 4 }}" font-size="11" fill="#5b6470">{{ g.label }}</text>
+    {% endfor %}
     {% for p in overview.trend.points %}
     <line x1="{{ p.x }}" y1="{{ p.y_low }}" x2="{{ p.x }}" y2="{{ p.y_high }}" stroke="#9fb7de" stroke-width="3"/>
     {% endfor %}
@@ -60,7 +62,7 @@
     <circle cx="{{ p.x }}" cy="{{ p.y }}" r="4" fill="#1f5fbf"><title>{{ p.label }}</title></circle>
     {% endfor %}
   </svg>
-  <p class="muted">Bars show the 95% interval for each week.</p>
+  <p class="muted">Share of answers that cite {{ project.domain }}, by week over the last 12 weeks. Bars show the 95% interval; hover a point for its sample.</p>
   {% endif %}
 
   {% if overview.competitors %}
@@ -69,7 +71,7 @@
     <thead><tr><th>Domain</th><th>Cited</th><th>Share of voice</th></tr></thead>
     <tbody>
     {% for c in overview.competitors %}
-      <tr><td>{{ c.domain }}</td><td>{{ c.citation|rate }}</td><td>{{ c.share|rate }}</td></tr>
+      <tr><td>{{ c.domain }}</td><td>{{ c.citation|rate_cell }}</td><td>{{ c.share|rate_cell }}</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -85,7 +87,7 @@
     <tbody>
     {% for r in overview.runs %}
       <tr>
-        <td>{{ r.created_at }}</td><td>{{ r.kind }}</td>
+        <td>{{ r.created_at|when }}</td><td>{{ r.kind }}</td>
         <td>{{ r.status }}{% if r.skip_reason %}: {{ r.skip_reason }}{% endif %}</td>
         <td>{{ r.answers }}{% if r.missing %} ({{ r.missing }} missing){% endif %}</td>
       </tr>

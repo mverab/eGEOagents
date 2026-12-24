@@ -247,7 +247,7 @@ def test_dashboard_shows_rates_with_sample_and_interval(tmp_path: Path) -> None:
     assert set(run_worker(env, engines).values()) == {"done"}
     page = client.get(f"/projects/{project_id}").text
     assert "ChatGPT (OpenAI web search)" in page
-    assert "50% (1/2; 95% interval" in page          # cited in 1 of 2 OpenAI answers
+    assert "<strong>50%</strong> <span class=\"detail\">1/2 · 95%:" in page          # cited in 1 of 2 OpenAI answers
     assert "2 missing answers left out" in page        # Perplexity failures are not "not cited"
     assert "rival.com" in page
     assert "done" in page
