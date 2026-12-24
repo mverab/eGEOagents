@@ -103,6 +103,7 @@ def load_analyses(
     until: Optional[str] = None,
     engine: Optional[str] = None,
     prompt_id: Optional[str] = None,
+    run_id: Optional[str] = None,
 ) -> List[AnswerAnalysis]:
     """Stored answers of a project's finished runs, rebuilt as analyses (missing ones included)."""
     project = conn.execute("SELECT domain FROM projects WHERE id = ?", (project_id,)).fetchone()
@@ -111,7 +112,7 @@ def load_analyses(
     where = ["r.project_id = ?", "r.status = 'done'"]
     args: List[Any] = [project_id]
     for clause, value in (("a.created_at >= ?", since), ("a.created_at < ?", until),
-                          ("a.engine = ?", engine), ("a.prompt_id = ?", prompt_id)):
+                          ("a.engine = ?", engine), ("a.prompt_id = ?", prompt_id), ("a.run_id = ?", run_id)):
         if value is not None:
             where.append(clause)
             args.append(value)
@@ -191,15 +192,24 @@ def worker_kwargs(settings: Settings, clock: Clock = utcnow) -> Dict[str, Any]:
     from .engines import build_engines
     from .worker import Budget
 
+    from . import fixes, notify
+    from .mailer import build_mailer
+
     _, tracking_allowed = access_rules(settings, clock)
-    return {
+    mailer = build_mailer(settings)
+    kwargs: Dict[str, Any] = {
         "engines": build_engines(settings.env),
         "budget": Budget.from_env(settings.env),
         "clock": clock,
         "tracking_allowed": tracking_allowed,
         "analyze": analyze_answer,
         "domain_rows": domain_rows,
+        "after_run": lambda conn, run_id, status: notify.after_run(
+            conn, run_id, status, mailer=mailer, settings=settings, now=clock()),
     }
+    if fixes.fixes_available(settings.env):
+        kwargs["process_fixes"] = lambda conn: fixes.process_pending(conn, env=settings.env, clock=clock)
+    return kwargs
 
 
 def serve_worker(settings: Optional[Settings] = None) -> None:

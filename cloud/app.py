@@ -19,7 +19,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
 from . import account as account_ops
-from . import auth, billing, dashboard, projects, runtime, worker
+from . import auth, billing, dashboard, fixes, projects, runtime, worker
 from .clock import Clock, iso, parse_iso, utcnow
 from .db import connect, migrate, tx
 from .mailer import Email, Mailer, build_mailer
@@ -425,6 +425,67 @@ def create_app(
                           message="Your account and all of its data were deleted.")
         response.delete_cookie(SESSION_COOKIE, path="/")
         return response
+
+    # ---- fixes ---------------------------------------------------------------------------
+
+    def fixes_page(request: Request, db: sqlite3.Connection, account: sqlite3.Row, project_id: str,
+                   status: int = 200, error: str = "", values: Optional[Dict[str, str]] = None) -> Response:
+        project = projects.get_project(db, account["id"], project_id)
+        if project is None:
+            raise projects.NotFound(project_id)
+        account_quotas = quotas(db, account)
+        left = max(int(account_quotas.get("fixes_per_month", 0)) - fixes.fixes_this_month(db, account["id"], clock()), 0)
+        return render(request, "fixes.html", status, account=account, project=project, error=error,
+                      fixes=fixes.list_fixes(db, account["id"], project_id),
+                      candidates=fixes.candidates(db, project), fixes_left=left,
+                      available=fixes.fixes_available(settings.env), values=values or {})
+
+    @app.get("/projects/{project_id}/fixes")
+    def fixes_list(request: Request, project_id: str, prompt: str = "",
+                   account: sqlite3.Row = Depends(require_account),
+                   db: sqlite3.Connection = Depends(get_db)) -> Response:
+        return fixes_page(request, db, account, project_id, values={"prompt_id": prompt})
+
+    @app.post("/projects/{project_id}/fixes")
+    def fixes_create(request: Request, project_id: str, form: Dict[str, str] = Depends(checked_form),
+                     account: sqlite3.Row = Depends(require_account),
+                     db: sqlite3.Connection = Depends(get_db)) -> Response:
+        if not fixes.fixes_available(settings.env):
+            return fixes_page(request, db, account, project_id, 503, error="Fixes are not configured on this instance.")
+        try:
+            fix_id = fixes.request_fix(db, account["id"], project_id, form.get("prompt_id", ""),
+                                       form.get("page_url", ""), quotas=quotas(db, account), now=clock())
+        except projects.QuotaExceeded as exc:
+            return fixes_page(request, db, account, project_id, 403, error=exc.message, values=form)
+        except projects.InvalidInput as exc:
+            return fixes_page(request, db, account, project_id, 400, error=str(exc), values=form)
+        return redirect(f"/projects/{project_id}/fixes/{fix_id}")
+
+    @app.get("/projects/{project_id}/fixes/{fix_id}")
+    def fix_detail(request: Request, project_id: str, fix_id: str,
+                   account: sqlite3.Row = Depends(require_account),
+                   db: sqlite3.Connection = Depends(get_db)) -> Response:
+        project = projects.get_project(db, account["id"], project_id)
+        fix = fixes.get_fix(db, account["id"], project_id, fix_id) if project else None
+        if project is None or fix is None:
+            raise projects.NotFound(fix_id)
+        return render(request, "fix.html", account=account, project=project, fix=fix,
+                      comparison=fixes.remeasure(db, fix, project["domain"]))
+
+    @app.post("/projects/{project_id}/fixes/{fix_id}/deployed")
+    def fix_deployed(request: Request, project_id: str, fix_id: str, form: Dict[str, str] = Depends(checked_form),
+                     account: sqlite3.Row = Depends(require_account),
+                     db: sqlite3.Connection = Depends(get_db)) -> Response:
+        fixes.mark_deployed(db, account["id"], project_id, fix_id, clock())
+        return redirect(f"/projects/{project_id}/fixes/{fix_id}")
+
+    @app.post("/account/emails")
+    def account_emails(request: Request, form: Dict[str, str] = Depends(checked_form),
+                       account: sqlite3.Row = Depends(require_account),
+                       db: sqlite3.Connection = Depends(get_db)) -> Response:
+        db.execute("UPDATE accounts SET digest_emails = ?, alert_emails = ? WHERE id = ?",
+                   (int(form.get("digest") == "on"), int(form.get("alerts") == "on"), account["id"]))
+        return redirect("/account")
 
     # ---- billing -----------------------------------------------------------------------
 

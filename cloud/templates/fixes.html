@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Fixes · {{ project.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<p><a href="/projects/{{ project.id }}">← {{ project.name }}</a></p>
+<h1>Fixes</h1>
+<p class="muted">A fix rewrites one section of one of your pages for a prompt where other pages are cited and yours
+is not. It is kept only if it passes the fidelity check: no claim, urgency, link or number added, none of your links,
+numbers, tables or code lost, at least 80% of the length. You get one repair attempt; a rewrite that still fails is
+withheld with its violations. {{ fixes_left }} fixes left this month.</p>
+{% if not available %}
+<p class="notice">Fixes are not configured on this instance (they need the TypeSafe and OpenAI keys).</p>
+{% endif %}
+
+<h2>Prompts you could fix</h2>
+{% if candidates %}
+{% for c in candidates %}
+<form method="post" action="/projects/{{ project.id }}/fixes" class="stack candidate{% if values.prompt_id == c.prompt_id %} selected{% endif %}" id="prompt-{{ c.prompt_id }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="prompt_id" value="{{ c.prompt_id }}">
+  <strong>{{ c.prompt }}</strong>
+  <span class="muted">Cited instead: {{ c.sources[:3]|join(", ") }}{% if c.sources|length > 3 %} and {{ c.sources|length - 3 }} more{% endif %}</span>
+  <label for="page-{{ c.prompt_id }}">Your page that should answer it</label>
+  <input id="page-{{ c.prompt_id }}" name="page_url" required value="{{ values.page_url if values.prompt_id == c.prompt_id and values.page_url else 'https://' ~ project.domain ~ '/' }}">
+  <button type="submit" {% if not available or fixes_left == 0 %}disabled{% endif %}>Propose a fix</button>
+</form>
+{% endfor %}
+{% else %}
+<p>None in the latest run: every prompt either cites your domain or cites no page at all.</p>
+{% endif %}
+
+{% if fixes %}
+<h2>Requested fixes</h2>
+<table>
+  <thead><tr><th>Prompt</th><th>Page</th><th>Status</th><th>Requested</th></tr></thead>
+  <tbody>
+  {% for f in fixes %}
+    <tr>
+      <td><a href="/projects/{{ project.id }}/fixes/{{ f.id }}">{{ f.prompt }}</a></td>
+      <td>{{ f.page_url }}</td>
+      <td>{{ f.status }}{% if f.deployed_at %}, deployed {{ f.deployed_at }}{% endif %}</td>
+      <td>{{ f.created_at }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

@@ -6,6 +6,16 @@
 {% include "_quota.html" %}
 
 <section>
+  <h2>Emails</h2>
+  <form method="post" action="/account/emails" class="stack narrow">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label><input type="checkbox" name="digest" {% if account.digest_emails %}checked{% endif %}> Weekly digest after each scheduled run</label>
+    <label><input type="checkbox" name="alerts" {% if account.alert_emails %}checked{% endif %}> Alert when a prompt gains or loses a citation</label>
+    <button type="submit">Save</button>
+  </form>
+</section>
+
+<section>
   <h2>Your data</h2>
   <p><a href="/account/export">Download all your data (JSON)</a></p>
 </section>

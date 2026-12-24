@@ -3,6 +3,7 @@
 {% block content %}
 <p><a href="/projects/{{ project.id }}">← {{ project.name }}</a></p>
 <h1>{{ detail.prompt.text }}</h1>
+<p><a href="/projects/{{ project.id }}/fixes?prompt={{ detail.prompt.id }}#prompt-{{ detail.prompt.id }}">Propose a fix for this prompt</a></p>
 
 {% if detail.history %}
 <h2>Cited over all runs</h2>

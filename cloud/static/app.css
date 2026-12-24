@@ -39,3 +39,9 @@ tr.total td { font-weight: 600; }
 .tags li.mentioned { background: #fff4d6; }
 .answer-text { white-space: pre-wrap; }
 button[disabled] { opacity: .5; cursor: not-allowed; }
+.candidate { border: 1px solid var(--line); border-radius: 8px; padding: .75rem; margin-bottom: .75rem; }
+.candidate.selected { border-color: var(--accent); }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.compare pre { white-space: pre-wrap; background: #f6f8fa; padding: .75rem; border-radius: 6px; font-size: .9rem; }
+label input[type=checkbox] { width: auto; margin-right: .4rem; }
+@media (max-width: 720px) { .compare { grid-template-columns: 1fr; } }

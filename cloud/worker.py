@@ -249,14 +249,35 @@ def recover_stale(conn: sqlite3.Connection, now: datetime, older_than: timedelta
     return cur.rowcount
 
 
-def run_pending(conn: sqlite3.Connection, **kwargs: Any) -> Dict[str, str]:
-    """Queue due runs, then execute every queued run in order."""
+def run_pending(
+    conn: sqlite3.Connection,
+    *,
+    after_run: Optional[Callable[[sqlite3.Connection, str, str], Any]] = None,
+    process_fixes: Optional[Callable[[sqlite3.Connection], Any]] = None,
+    **kwargs: Any,
+) -> Dict[str, str]:
+    """Queue due runs, execute every queued run in order, then queued fixes.
+
+    ``after_run(conn, run_id, status)`` runs after each run (emails); ``process_fixes(conn)``
+    handles queued fixes. Both are optional so tests can run the tracking part alone.
+    """
     clock: Clock = kwargs.get("clock", utcnow)
     recover_stale(conn, clock())
     enqueue_due(conn, clock())
     outcomes: Dict[str, str] = {}
     for row in conn.execute("SELECT id FROM runs WHERE status = 'queued' ORDER BY created_at, id").fetchall():
-        outcomes[row["id"]] = execute_run(conn, row["id"], **kwargs)
+        status = execute_run(conn, row["id"], **kwargs)
+        outcomes[row["id"]] = status
+        if after_run is not None:
+            try:
+                after_run(conn, row["id"], status)
+            except Exception:  # noqa: BLE001 - a notification bug must not stop tracking
+                log.exception("after_run failed for %s", row["id"])
+    if process_fixes is not None:
+        try:
+            process_fixes(conn)
+        except Exception:  # noqa: BLE001
+            log.exception("fix processing failed")
     return outcomes
 
 
