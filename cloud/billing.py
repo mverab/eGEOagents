@@ -62,6 +62,7 @@ PRO_QUOTAS: Dict[str, int] = {
     "manual_runs_per_month": 10,
     "competitors_per_project": 5,
     "fixes_per_month": 20,
+    "audits_per_month": 100,
     "history_days": 365,
 }
 
@@ -74,6 +75,7 @@ READ_ONLY_QUOTAS: Dict[str, int] = {
     "manual_runs_per_month": 0,
     "competitors_per_project": 0,
     "fixes_per_month": 0,
+    "audits_per_month": 0,
     "history_days": PRO_QUOTAS["history_days"],
 }
 

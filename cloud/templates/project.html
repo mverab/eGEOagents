@@ -97,7 +97,12 @@
   {% endif %}
 </section>
 
-<p><a href="/projects/{{ project.id }}/fixes">Fixes for prompts you are not cited for →</a></p>
+<p class="actions">
+  <a href="/projects/{{ project.id }}/fixes">Fixes for prompts you are not cited for →</a>
+  <a href="/projects/{{ project.id }}/audits">Audit a page →</a>
+  <a href="/projects/{{ project.id }}/export.csv">Download answers (CSV)</a>
+  <a href="/projects/{{ project.id }}/export.json">Download everything (JSON)</a>
+</p>
 
 <section>
   <h2>Prompts</h2>

@@ -222,7 +222,7 @@ class ScriptedEngine:
 
 def run_worker(env: Env, engines: Dict[str, Any]) -> Dict[str, str]:
     kwargs = runtime.worker_kwargs(env.settings, env.clock)
-    kwargs.update(engines=engines, retry_pause=0)
+    kwargs.update(engines=engines, retry_pause=0, pacing=None)
     with env.db() as conn:
         return worker.run_pending(conn, **kwargs)
 

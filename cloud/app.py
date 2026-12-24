@@ -19,7 +19,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
 from . import account as account_ops
-from . import auth, billing, dashboard, fixes, projects, runtime, worker
+from . import account as account_data, audits, auth, billing, dashboard, fixes, projects, runtime, worker
 from .clock import Clock, iso, parse_iso, utcnow
 from .db import connect, migrate, tx
 from .mailer import Email, Mailer, build_mailer
@@ -57,8 +57,11 @@ def create_app(
     clock: Clock = utcnow,
     quotas_for: Optional[QuotaProvider] = None,
     stripe: Optional[billing.StripeClient] = None,
+    audit_net: Optional[Dict[str, Any]] = None,
 ) -> FastAPI:
+    """``audit_net`` (resolver, transport) replaces the network for page audits in tests."""
     settings = settings or Settings.from_env()
+    audit_net = dict(audit_net or {})
     mailer = mailer or build_mailer(settings)
     default_quotas, tracking_allowed = runtime.access_rules(settings, clock)
     quota_provider: QuotaProvider = quotas_for or default_quotas
@@ -480,6 +483,68 @@ def create_app(
                      db: sqlite3.Connection = Depends(get_db)) -> Response:
         fixes.mark_deployed(db, account["id"], project_id, fix_id, clock())
         return redirect(f"/projects/{project_id}/fixes/{fix_id}")
+
+    # ---- page audits and exports --------------------------------------------------------
+
+    def audits_page(request: Request, db: sqlite3.Connection, account: sqlite3.Row, project_id: str,
+                    status: int = 200, error: str = "", page_url: str = "") -> Response:
+        project = projects.get_project(db, account["id"], project_id)
+        if project is None:
+            raise projects.NotFound(project_id)
+        limit = int(quotas(db, account).get(audits.AUDITS_QUOTA, 0))
+        left = max(limit - audits.audits_this_month(db, account["id"], clock()), 0)
+        return render(request, "audits.html", status, account=account, project=project, error=error,
+                      audits=audits.list_audits(db, account["id"], project_id), audits_left=left,
+                      page_url=page_url or f"https://{project['domain']}/")
+
+    @app.get("/projects/{project_id}/audits")
+    def audits_list(request: Request, project_id: str, account: sqlite3.Row = Depends(require_account),
+                    db: sqlite3.Connection = Depends(get_db)) -> Response:
+        return audits_page(request, db, account, project_id)
+
+    @app.post("/projects/{project_id}/audits")
+    def audits_create(request: Request, project_id: str, form: Dict[str, str] = Depends(checked_form),
+                      account: sqlite3.Row = Depends(require_account),
+                      db: sqlite3.Connection = Depends(get_db)) -> Response:
+        page_url = form.get("page_url", "")
+        try:
+            audit_id = audits.run_audit(db, account["id"], project_id, page_url,
+                                        quotas=quotas(db, account), now=clock(), **audit_net)
+        except projects.QuotaExceeded as exc:
+            return audits_page(request, db, account, project_id, 403, error=exc.message, page_url=page_url)
+        except projects.InvalidInput as exc:
+            return audits_page(request, db, account, project_id, 400, error=str(exc), page_url=page_url)
+        return redirect(f"/projects/{project_id}/audits/{audit_id}")
+
+    @app.get("/projects/{project_id}/audits/{audit_id}")
+    def audit_detail(request: Request, project_id: str, audit_id: str,
+                     account: sqlite3.Row = Depends(require_account),
+                     db: sqlite3.Connection = Depends(get_db)) -> Response:
+        project = projects.get_project(db, account["id"], project_id)
+        audit = audits.get_audit(db, account["id"], project_id, audit_id) if project else None
+        if project is None or audit is None:
+            raise projects.NotFound(audit_id)
+        return render(request, "audit.html", account=account, project=project, audit=audit,
+                      check_labels=audits.CHECK_LABELS, feature_labels=audits.FEATURE_LABELS,
+                      schema_note=audits.SCHEMA_NOTE)
+
+    @app.get("/projects/{project_id}/export.csv")
+    def project_export_csv(project_id: str, account: sqlite3.Row = Depends(require_account),
+                           db: sqlite3.Connection = Depends(get_db)) -> Response:
+        project = projects.get_project(db, account["id"], project_id)
+        if project is None:
+            raise projects.NotFound(project_id)
+        return Response(account_data.project_csv(db, project_id), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="{project["domain"]}-answers.csv"'})
+
+    @app.get("/projects/{project_id}/export.json")
+    def project_export_json(project_id: str, account: sqlite3.Row = Depends(require_account),
+                            db: sqlite3.Connection = Depends(get_db)) -> Response:
+        row = db.execute("SELECT * FROM projects WHERE id = ? AND account_id = ?", (project_id, account["id"])).fetchone()
+        if row is None:
+            raise projects.NotFound(project_id)
+        return JSONResponse(account_data.export_project(db, row),
+                            headers={"Content-Disposition": f'attachment; filename="{row["domain"]}.json"'})
 
     @app.post("/account/emails")
     def account_emails(request: Request, form: Dict[str, str] = Depends(checked_form),

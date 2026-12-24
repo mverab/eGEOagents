@@ -46,3 +46,13 @@ button[disabled] { opacity: .5; cursor: not-allowed; }
 label input[type=checkbox] { width: auto; margin-right: .4rem; }
 @media (max-width: 720px) { .compare { grid-template-columns: 1fr; } }
 .detail { display: block; color: var(--muted); font-size: .8rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+.badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .8rem; background: #eef0f3; }
+.badge-pass { background: #e3f4ea; color: #1d6b3c; }
+.badge-fail { background: #fde8e8; color: #9b1c1c; }
+.badge-unverifiable { background: #fff4d6; color: #7a5300; }
+.bar { display: inline-block; width: 60px; height: .5rem; border-radius: 4px; vertical-align: middle;
+  background: linear-gradient(to right, var(--accent) var(--w), #e6e9ed var(--w)); }
+pre.code { white-space: pre-wrap; background: #f6f8fa; padding: .75rem; border-radius: 6px; font-size: .85rem; overflow-x: auto; }
+.error-text { color: #9b1c1c; }
+form.row input[name=page_url] { flex: 1; min-width: 16rem; }

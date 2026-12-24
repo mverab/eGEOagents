@@ -589,12 +589,13 @@ class TestQuotas:
             "manual_runs_per_month": 10,
             "competitors_per_project": 5,
             "fixes_per_month": 20,
+            "audits_per_month": 100,
             "history_days": 365,
         }
 
     def test_read_only_quotas_block_additions_and_keep_history(self) -> None:
         assert set(READ_ONLY_QUOTAS) == set(PRO_QUOTAS)
-        for key in ("manual_runs_per_month", "prompts", "fixes_per_month", "projects",
+        for key in ("manual_runs_per_month", "prompts", "fixes_per_month", "audits_per_month", "projects",
                     "competitors_per_project", "engines"):
             assert READ_ONLY_QUOTAS[key] == 0
         assert READ_ONLY_QUOTAS["history_days"] == PRO_QUOTAS["history_days"]

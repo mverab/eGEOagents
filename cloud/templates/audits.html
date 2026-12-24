@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Page audits · {{ project.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<p><a href="/projects/{{ project.id }}">← {{ project.name }}</a></p>
+<h1>Page audits</h1>
+<p class="muted">Checks one page on {{ project.domain }}: whether AI crawlers may read it, llms.txt, structured data,
+title, meta description, headings and text visible without JavaScript, plus a heuristic score for each GEO
+feature and JSON-LD you can paste, built only from the page. {{ audits_left }} audits left this month.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="/projects/{{ project.id }}/audits" class="row">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input name="page_url" aria-label="Page URL" required value="{{ page_url }}">
+  <button type="submit" {% if audits_left == 0 %}disabled{% endif %}>Audit this page</button>
+</form>
+{% if audits %}
+<table>
+  <thead><tr><th>Page</th><th>Result</th><th>When</th></tr></thead>
+  <tbody>
+  {% for a in audits %}
+    <tr>
+      <td><a href="/projects/{{ project.id }}/audits/{{ a.id }}">{{ a.page_url }}</a></td>
+      <td>{% if a.status == "ok" %}done{% else %}<span class="error-text">{{ a.error }}</span>{% endif %}</td>
+      <td>{{ a.created_at|when }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% endblock %}

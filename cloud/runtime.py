@@ -190,7 +190,7 @@ def citation_changes(conn: sqlite3.Connection, run_id: str) -> List[Dict[str, An
 
 def worker_kwargs(settings: Settings, clock: Clock = utcnow) -> Dict[str, Any]:
     from .engines import build_engines
-    from .worker import Budget
+    from .worker import Budget, pacing_from_env
 
     from . import fixes, notify
     from .mailer import build_mailer
@@ -204,6 +204,7 @@ def worker_kwargs(settings: Settings, clock: Clock = utcnow) -> Dict[str, Any]:
         "tracking_allowed": tracking_allowed,
         "analyze": analyze_answer,
         "domain_rows": domain_rows,
+        "pacing": pacing_from_env(settings.env),
         "after_run": lambda conn, run_id, status: notify.after_run(
             conn, run_id, status, mailer=mailer, settings=settings, now=clock()),
     }

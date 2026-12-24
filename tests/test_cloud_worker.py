@@ -201,3 +201,41 @@ def test_stale_running_runs_are_recovered(conn) -> None:
 def test_budget_from_env() -> None:
     budget = worker.Budget.from_env({"EGEO_CLOUD_DAILY_BUDGET_USD": "5", "EGEO_CLOUD_ACCOUNT_MONTHLY_USD": "bad"})
     assert budget.daily_usd == 5.0 and budget.account_monthly_usd == worker.Budget.account_monthly_usd
+
+
+def test_pacer_spaces_calls_and_env_overrides() -> None:
+    from cloud.worker import DEFAULT_PACE_S, Pacer, pacing_from_env
+
+    t = [100.0]
+    slept: list = []
+
+    def sleep(s: float) -> None:
+        slept.append(round(s, 3))
+        t[0] += s
+
+    pacer = Pacer(1.3, sleep=sleep, monotonic=lambda: t[0])
+    pacer.wait()
+    t[0] += 0.3
+    pacer.wait()
+    t[0] += 5
+    pacer.wait()
+    assert slept == [1.0]
+    assert pacing_from_env({"EGEO_CLOUD_PACE_PERPLEXITY_S": "2", "EGEO_CLOUD_PACE_GEMINI_S": "x"}) == \
+        dict(DEFAULT_PACE_S, perplexity=2.0)
+
+
+def test_rate_limited_answer_waits_longer_before_its_retry(monkeypatch) -> None:
+    from cloud import worker
+    from cloud.engines import EngineAnswer
+
+    pauses: list = []
+    monkeypatch.setattr(worker.time, "sleep", pauses.append)
+    replies = [EngineAnswer("perplexity", "q", "missing", "", (), error="HTTP 429: rate limited"),
+               EngineAnswer("perplexity", "q", "ok", "a", ())]
+
+    class Engine:
+        def ask(self, text):
+            return replies.pop(0)
+
+    out = worker._ask_all(Engine(), [("p1", "q")], 2.0)
+    assert pauses == [10.0] and out[0][1].status == "ok"

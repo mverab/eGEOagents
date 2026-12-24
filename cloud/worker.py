@@ -57,6 +57,54 @@ class Budget:
         )
 
 
+# Seconds between two calls to the same engine (spec "Engine Coverage": per-provider rate
+# limits). Perplexity's lowest tier allows 50 requests a minute. EGEO_CLOUD_PACE_<ENGINE>_S overrides.
+DEFAULT_PACE_S: Dict[str, float] = {"openai": 0.5, "perplexity": 1.3, "gemini": 0.5, "ai_overview": 0.5}
+RATE_LIMITED_PAUSE_FACTOR = 5  # a 429 waits this many retry pauses before the one retry
+
+
+def pacing_from_env(env: Mapping[str, str]) -> Dict[str, float]:
+    out = dict(DEFAULT_PACE_S)
+    for name in list(out):
+        raw = env.get(f"EGEO_CLOUD_PACE_{name.upper()}_S")
+        if raw is None:
+            continue
+        try:
+            out[name] = max(float(raw), 0.0)
+        except ValueError:
+            log.warning("ignoring EGEO_CLOUD_PACE_%s_S=%r: not a number", name.upper(), raw)
+    return out
+
+
+class Pacer:
+    """Keeps at least ``interval`` seconds between calls; one per engine, shared by runs."""
+
+    def __init__(self, interval: float, *, sleep: Callable[[float], None] = time.sleep,
+                 monotonic: Callable[[], float] = time.monotonic) -> None:
+        self.interval, self._sleep, self._now = interval, sleep, monotonic
+        self._last: Optional[float] = None
+        self._lock = threading.Lock()
+
+    def wait(self) -> None:
+        with self._lock:
+            if self._last is not None and self.interval > 0:
+                delay = self._last + self.interval - self._now()
+                if delay > 0:
+                    self._sleep(delay)
+            self._last = self._now()
+
+
+_PACERS: Dict[str, Pacer] = {}
+
+
+def pacer_for(engine: str, pacing: Mapping[str, float]) -> Pacer:
+    interval = float(pacing.get(engine, 0.0))
+    pacer = _PACERS.get(engine)
+    if pacer is None or pacer.interval != interval:
+        pacer = _PACERS[engine] = Pacer(interval)
+    return pacer
+
+
 def _day_start(now: datetime) -> datetime:
     return now.replace(hour=0, minute=0, second=0, microsecond=0)
 
@@ -150,14 +198,23 @@ def _skip(conn: sqlite3.Connection, run_id: str, reason: str, now: datetime) -> 
     return "skipped"
 
 
-def _ask_all(engine: Any, prompts: Sequence[Tuple[str, str]], retry_pause: float) -> List[Tuple[str, Any]]:
-    """Ask one engine every prompt, in order; retry a missing answer once."""
+def _ask_all(engine: Any, prompts: Sequence[Tuple[str, str]], retry_pause: float,
+             pacer: Optional[Pacer] = None) -> List[Tuple[str, Any]]:
+    """Ask one engine every prompt, in order, paced; retry a missing answer once (after a
+    longer pause when the engine said it was rate limited)."""
     results: List[Tuple[str, Any]] = []
     for prompt_id, text in prompts:
+        if pacer is not None:
+            pacer.wait()
         answer = engine.ask(text)
         if getattr(answer, "status", "missing") != "ok":
-            if retry_pause:
-                time.sleep(retry_pause)
+            pause = retry_pause
+            if "429" in str(getattr(answer, "error", "") or ""):
+                pause *= RATE_LIMITED_PAUSE_FACTOR
+            if pause:
+                time.sleep(pause)
+            if pacer is not None:
+                pacer.wait()
             answer = engine.ask(text)
         results.append((prompt_id, answer))
     return results
@@ -174,6 +231,7 @@ def execute_run(
     analyze: Optional[Analyzer] = None,
     domain_rows: Optional[DomainRows] = None,
     retry_pause: float = 2.0,
+    pacing: Optional[Mapping[str, float]] = None,
 ) -> str:
     """Run one queued run. Returns its final status: done, skipped or failed."""
     now = clock()
@@ -205,7 +263,9 @@ def execute_run(
 
     try:
         with ThreadPoolExecutor(max_workers=len(engines)) as pool:
-            futures = {name: pool.submit(_ask_all, engine, prompts, retry_pause) for name, engine in engines.items()}
+            futures = {name: pool.submit(_ask_all, engine, prompts, retry_pause,
+                                         pacer_for(name, pacing) if pacing else None)
+                       for name, engine in engines.items()}
             results = {name: future.result() for name, future in futures.items()}
     except Exception:  # noqa: BLE001 - an adapter bug must not leave the run 'running'
         log.exception("run %s failed", run_id)

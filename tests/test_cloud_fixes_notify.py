@@ -170,7 +170,7 @@ def test_deployed_fix_shows_an_observational_comparison(tmp_path: Path) -> None:
 def run_with_emails(env: Env, engines: Dict[str, Any], kind: str = "scheduled") -> List[Any]:
     sent_before = len(env.mailer.outbox)
     kwargs = runtime.worker_kwargs(env.settings, env.clock)
-    kwargs.update(engines=engines, retry_pause=0,
+    kwargs.update(engines=engines, retry_pause=0, pacing=None,
                   after_run=lambda conn, run_id, status: notify.after_run(
                       conn, run_id, status, mailer=env.mailer, settings=env.settings, now=env.clock()))
     from cloud import worker

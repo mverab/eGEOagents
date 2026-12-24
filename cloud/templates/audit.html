@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Audit · {{ project.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<p><a href="/projects/{{ project.id }}/audits">← Page audits</a></p>
+<h1>{{ audit.page_url }}</h1>
+<p class="muted">Audited {{ audit.created_at|when }}{% if audit.report and audit.report.final_url != audit.page_url %} · redirected to {{ audit.report.final_url }}{% endif %}</p>
+
+{% if audit.status != "ok" %}
+<p class="error">The page could not be audited: {{ audit.error }} This audit does not count toward your monthly audits.</p>
+{% else %}
+{% set r = audit.report %}
+{% if r.challenge %}
+<p class="notice">The page answered with a bot challenge, so only robots.txt and llms.txt could be checked. Engines' crawlers may be blocked the same way.</p>
+{% endif %}
+
+<h2>Checks</h2>
+<table>
+  <thead><tr><th>Check</th><th>Result</th><th>What we found</th></tr></thead>
+  <tbody>
+  {% for c in r.checks %}
+    <tr>
+      <td>{{ check_labels.get(c.id, c.id) }}</td>
+      <td><span class="badge badge-{{ c.status }}">{{ c.status }}</span></td>
+      <td>{{ c.evidence }}{% if c.fix %}<span class="detail">Fix: {{ c.fix }}</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% if r.features and r.features["items"] %}
+<h2>GEO features (heuristic, 0–10)</h2>
+<p class="muted">{{ r.features.note }} Scores are per feature; there is no overall score.</p>
+<table>
+  <thead><tr><th>Feature</th><th>Score</th><th>Suggestion</th></tr></thead>
+  <tbody>
+  {% for f in r.features["items"] %}
+    <tr>
+      <td>{{ feature_labels.get(f.id, f.id) }}</td>
+      <td><span class="bar" style="--w: {{ f.score * 10 }}%"></span> {{ f.score }}</td>
+      <td>{{ f.recommendation or "" }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<h2>Structured data to add</h2>
+{% if audit.schema %}
+<p class="muted">{{ schema_note }}</p>
+{% for s in audit.schema %}
+<h3>{{ s.type }}</h3>
+<p>{{ s.why }}</p>
+<pre class="code">{{ s.json }}</pre>
+{% endfor %}
+{% else %}
+<p>Nothing to add from this page: it already has the types we would suggest, or it states too little to build them from.</p>
+{% endif %}
+{% endif %}
+{% endblock %}
