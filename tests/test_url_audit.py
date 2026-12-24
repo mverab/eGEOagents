@@ -364,11 +364,22 @@ def test_robots_served_as_html_is_unverifiable(mock_llm) -> None:
 
 @pytest.mark.parametrize(
     "llms,status",
-    [((200, TEXT, "# x"), "pass"), ((404, HTML, ""), "fail"), ((200, HTML, "<html>"), "fail"),
+    [((200, TEXT, "# x"), "pass"), ((404, HTML, ""), "pass"), ((200, HTML, "<html>"), "pass"),
      ((503, TEXT, ""), "unverifiable")],
 )
 def test_llms_txt(mock_llm, llms, status) -> None:
-    assert checks_by_id(run(FakeNet(site(page_html(), llms=llms))))["llms_txt"]["status"] == status
+    c = checks_by_id(run(FakeNet(site(page_html(), llms=llms))))["llms_txt"]
+    assert c["status"] == status
+    assert "fix" not in c
+
+
+def test_llms_txt_missing_notes_optional_guidance(mock_llm) -> None:
+    for missing in ((404, HTML, ""), (200, HTML, "<html>")):
+        c = checks_by_id(run(FakeNet(site(page_html(), llms=missing))))["llms_txt"]
+        assert c["status"] == "pass"
+        assert "fix" not in c
+        assert "optional" in c["evidence"].lower()
+        assert "not required" in c["evidence"].lower()
 
 
 def test_metadata_checks(mock_llm) -> None:
