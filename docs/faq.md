@@ -25,7 +25,7 @@ GEO complements SEO — you should do both.
 
 ### Is E-GEO based on real research?
 
-Yes. E-GEO is based on the research paper *"E-GEO: Optimizing Content for Generative Engines"* (arXiv:2511.20867). The paper identified 10 universal features that consistently improve AI-engine rankings.
+Yes. E-GEO is based on *"E-GEO: A Testbed for Generative Engine Optimization in E-Commerce"* by Bagga et al. (NeurIPS 2026; arXiv:2511.20867), which builds on the Princeton GEO study (Aggarwal et al., KDD 2024). The analyzer's 10 features are the ones the paper's first version found in its optimized rewriting prompts.
 
 ---
 

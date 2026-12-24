@@ -38,7 +38,7 @@ GEO targets how a large language model perceives content, not how a crawler inde
 
 ## The 10 GEO features
 
-Research behind the E-GEO toolkit ([arXiv:2511.20867](https://arxiv.org/abs/2511.20867)) identified 10 features that consistently appear in higher-ranking content across ChatGPT, Perplexity, and Gemini. Applying all 10 together outperforms any single heuristic. The canonical list, with per-feature implementation guidance: [The 10 GEO Features](/concepts/geo-features/).
+The E-GEO paper ([arXiv:2511.20867](https://arxiv.org/abs/2511.20867), NeurIPS 2026) found that rewriting prompts tuned by optimization beat every hand-written GEO heuristic it tested, and that the tuned prompts converged on shared features. E-GEO's analyzer scores the 10 features the paper's first version identified. The canonical list, with per-feature implementation guidance: [The 10 GEO Features](/concepts/geo-features/).
 
 ## GEO in practice
 
