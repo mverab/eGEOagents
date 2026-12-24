@@ -64,7 +64,7 @@ E-GEO is orchestrated by Claude Code and uses a multi-agent architecture. Each a
 - Identifies why competitors rank higher
 - Provides confidence scores for predictions
 
-**Key insight:** Based on the E-GEO research paper (arXiv:2511.20867), competitive framing produces the strongest immediate ranking improvement (+0.71 positions).
+**Key insight:** The E-GEO paper (arXiv:2511.20867) uses LLM re-rankers the same way, as stand-ins for real engines, so a simulated rank is low confidence.
 
 ### 3. geo-rewriter
 
@@ -112,18 +112,18 @@ E-GEO is orchestrated by Claude Code and uses a multi-agent architecture. Each a
 
 ## The Research Behind E-GEO
 
-E-GEO is based on the research paper *"E-GEO: Optimizing Content for Generative Engines"* (arXiv:2511.20867).
+E-GEO is based on *"E-GEO: A Testbed for Generative Engine Optimization in E-Commerce"* by Bagga, Farias, Korkotashvili, Peng and Wu (NeurIPS 2026; arXiv:2511.20867).
 
 ### Key Findings
 
-- **One universal strategy** exists for effective GEO — optimization beats all 15 common heuristics
-- **"Competitive" framing** has the highest initial impact (+0.71 rank improvement)
-- **Optimized prompts** converge to similar patterns regardless of starting point
-- **Average improvement:** +25 points on the GEO score (45 → 70)
+- **Heuristics are unreliable:** of 15 hand-written GEO prompts, only four matched or modestly beat a one-line prompt across five LLM re-rankers
+- **Optimization wins:** a prompt meta-optimizer beat all 15 by a substantial margin and transferred to engines held out of training
+- **Optimized prompts converge** on one playbook: ranking objective, user intent, keywords, scannable structure, factuality
+- **Not manipulation:** under a simple in-prompt defense, GEO gains reflect genuine content improvement
 
 ### Methodology
 
-The research analyzed how AI search engines (ChatGPT, Perplexity, Claude, Gemini) rank and recommend content. It identified 10 features that consistently appear in higher-ranking responses.
+The paper rewrites Amazon listings for 13,746 shopping queries and measures each listing's rank change under five LLM re-rankers (GPT-5, Claude Sonnet 4.5, Gemini 3 Flash Preview, DeepSeek V3.2 and Llama 4 Maverick), used as stand-ins for shopping assistants. The analyzer's 10 features are the ones the paper's first version (v1, November 2025, one GPT-4o re-ranker) found in its optimized prompts; in that version the *competitive* prompt was the best heuristic (+0.71 positions).
 
 ---
 

@@ -59,7 +59,7 @@ Extracts content, scores it against the [10 universal GEO features](/concepts/ge
 
 ### 2. Ranker
 
-Simulates how an AI search engine would rank the content against competitors, predicts positions, and explains why competitors rank higher. Per the E-GEO paper (arXiv:2511.20867), competitive framing produces the strongest immediate ranking improvement.
+Simulates how an AI search engine would rank the content against competitors, predicts positions, and explains why competitors rank higher. The E-GEO paper (arXiv:2511.20867) uses LLM re-rankers the same way, as stand-ins for real engines; treat the simulated rank as low confidence.
 
 ### 3. Rewriter
 
@@ -84,13 +84,15 @@ Generates JSON-LD schema markup (`SoftwareApplication`, `Organization`, `Article
 
 ## The research behind E-GEO
 
-E-GEO is based on the paper *"E-GEO: Optimizing Content for Generative Engines"* ([arXiv:2511.20867](https://arxiv.org/abs/2511.20867)), building on the foundational Princeton GEO study ([Aggarwal et al., KDD 2024](https://arxiv.org/abs/2311.09735)).
+E-GEO is based on *"E-GEO: A Testbed for Generative Engine Optimization in E-Commerce"* by Bagga, Farias, Korkotashvili, Peng and Wu (NeurIPS 2026; [arXiv:2511.20867](https://arxiv.org/abs/2511.20867)), building on the foundational Princeton GEO study ([Aggarwal et al., KDD 2024](https://arxiv.org/abs/2311.09735)).
 
 Key findings the toolkit operationalizes:
 
-- Competitive framing produces the strongest immediate ranking lift among tested GEO strategies.
-- A universal strategy (all 10 features together) outperforms individual heuristics.
-- The 10 GEO features consistently appear in higher-ranking content across ChatGPT, Perplexity, and Gemini.
+- Hand-written GEO heuristics are unreliable; a prompt meta-optimizer beat all 15 tested by a substantial margin (`egeo optimize-prompts` meta-optimizes E-GEO's own rewriter prompt).
+- Prompts optimized from different starting points converge on one playbook: aim for the ranking, match user intent, use relevant keywords, structure for scanning, keep the facts.
+- Under a simple in-prompt defense, GEO gains reflect genuine content improvement, not manipulation.
+
+The paper measures five LLM re-rankers on Amazon listings. The 10 features above are the ones its first version (v1) found in its optimized prompts; the NeurIPS version revised that list. See [Research](/research/).
 
 See the paper for full methodology; results vary by content quality and competition.
 

@@ -33,7 +33,7 @@ head:
           {
             "@type": "Question",
             "name": "Is E-GEO based on real research?",
-            "acceptedAnswer": {"@type": "Answer", "text": "Yes. E-GEO is based on the E-GEO research paper (arXiv:2511.20867, Bagga et al., 2025), which builds on the original Princeton GEO study (Aggarwal et al., KDD 2024)."}
+            "acceptedAnswer": {"@type": "Answer", "text": "Yes. E-GEO is based on the E-GEO paper by Bagga et al. (NeurIPS 2026, arXiv:2511.20867), which builds on the original Princeton GEO study (Aggarwal et al., KDD 2024)."}
           },
           {
             "@type": "Question",
@@ -99,7 +99,7 @@ GEO is the practice of optimizing content to rank higher in AI-powered search en
 
 ### Is E-GEO based on real research?
 
-Yes. E-GEO is based on the paper *"E-GEO: Optimizing Content for Generative Engines"* ([arXiv:2511.20867](https://arxiv.org/abs/2511.20867)), which identified 10 universal features that consistently improve AI-engine rankings.
+Yes. E-GEO is based on *"E-GEO: A Testbed for Generative Engine Optimization in E-Commerce"* by Bagga et al. (NeurIPS 2026; [arXiv:2511.20867](https://arxiv.org/abs/2511.20867)), which builds on the Princeton GEO study (Aggarwal et al., KDD 2024). The analyzer's 10 features come from the paper's first version; see [Research](/research/).
 
 ### Do I need coding skills to use E-GEO?
 

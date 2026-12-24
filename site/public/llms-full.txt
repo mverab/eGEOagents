@@ -110,8 +110,8 @@ llms.txt is a 2024 proposal (llmstxt.org): a Markdown file at the site root givi
 
 ## Concept: The 10 GEO Features (summary)
 
-Canonical list (from GEO_FEATURES in egeo/agents.py, per arXiv:2511.20867 building on KDD 2024): ranking emphasis, user intent, competitive differentiation, social proof, narrative, authority, USPs, urgency, scannability, factual accuracy. Applying all 10 together outperforms individual heuristics. E-GEO's analyzer scores each feature, flags gaps with remediation copy, and prioritizes the three weakest.
+Canonical list (from GEO_FEATURES in egeo/agents.py; the features the first version of arXiv:2511.20867 found in its optimized rewriting prompts): ranking emphasis, user intent, competitive differentiation, social proof, narrative, authority, USPs, urgency, scannability, factual accuracy. E-GEO's analyzer scores each feature, flags gaps with remediation copy, and prioritizes the three weakest.
 
 ## Research (summary)
 
-Lineage: the Princeton GEO study (Aggarwal et al., KDD 2024, peer-reviewed) defined the field; the E-GEO preprint (arXiv:2511.20867, published research, NOT peer-reviewed) adds the applied layer: competitive framing produced the strongest immediate lift, and the universal 10-feature strategy outperformed single heuristics. The evaluation harness measures an LLM-ranker proxy, not real engine rankings.
+Lineage: the Princeton GEO study (Aggarwal et al., KDD 2024, peer-reviewed) defined the field; the E-GEO paper (Bagga et al., NeurIPS 2026, arXiv:2511.20867) adds an e-commerce testbed: across five LLM re-rankers, hand-written GEO heuristics were unreliable, optimized rewriting prompts beat all 15 by a substantial margin and converged on one playbook (ranking objective, user intent, keywords, scannable structure, factuality), and under a simple in-prompt defense the gains reflect genuine content improvement. The evaluation harness measures an LLM-ranker proxy, not real engine rankings.
