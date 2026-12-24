@@ -39,5 +39,5 @@ E-GEO analyzes, scores, and rewrites content to rank and get cited in AI-powered
 - [Research behind E-GEO](https://egeoagents.com/research/): Princeton KDD 2024 + the E-GEO preprint, and how findings map to code
 - [Visibility case study](https://egeoagents.com/case-study/): weekly Perplexity measurements 2026-08-05–2026-08-24; head query still false
 - [Research paper (arXiv:2511.20867)](https://arxiv.org/abs/2511.20867): the research behind E-GEO
-- [GitHub repository](https://github.com/mverab/eGEOagents): source code, issues, discussions
+- [GitHub repository](https://github.com/mverab/eGEOagents): source code and issues
 - [skills.sh collection](https://skills.sh/mverab/egeoagents): Claude Code skills distribution

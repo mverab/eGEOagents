@@ -174,6 +174,20 @@ Use the `validation-doctor` skill for exact setup commands.
 
 ---
 
+## Glossary
+
+| Term | What it means |
+|------|---------------|
+| **GEO** (Generative Engine Optimization) | Optimizing content for AI answer engines like ChatGPT, Perplexity, Claude, and Gemini |
+| **AEO** (Answer Engine Optimization) | Structuring content so AI engines can parse and cite it |
+| **AI SEO** | Adapting traditional SEO practices for AI-powered search |
+| **LLM SEO** | Optimization specifically for large language model responses |
+| **AI Visibility** | How often and how accurately your brand or pages appear in AI-generated answers |
+| **Citation Tracking** | Monitoring whether AI engines cite your site as a source |
+| **llms.txt** | An optional Markdown index file (`llmstxt.org`) for tools that read it; Google states it is not required for generative search |
+
+---
+
 ## See Also
 
 - [Getting Started](getting-started.md) — Step-by-step tutorial
