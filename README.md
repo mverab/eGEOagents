@@ -78,7 +78,7 @@ egeo fix-gaps gaps.json --project project.yaml --dry-run                        
 
 Also known as **AI SEO** or **LLM SEO**, GEO is the practice of optimizing content so that generative AI engines can crawl, understand, cite, and recommend it. E-GEO automates this entire process.
 
-Based on the [E-GEO research preprint](https://arxiv.org/abs/2511.20867) (arXiv:2511.20867), it applies **10 research-derived features** — including competitive framing, citation optimization, structured data, and semantic density improvements — as documented in the paper's experiments.
+Based on the [E-GEO research preprint](https://arxiv.org/abs/2511.20867) (arXiv:2511.20867), it applies **10 research-derived features** — including competitive differentiation, user intent, social proof, and scannability.
 
 - ✅ **No learning curve** — One command to optimize
 - ✅ **Research-backed** — Based on published GEO research
@@ -224,13 +224,13 @@ The E-GEO paper reports that:
 
 1. **Competitive framing** produces the strongest immediate ranking lift among all GEO strategies tested.
 2. A **universal optimization strategy** (applying all 10 features together) outperforms individual heuristics by a wide margin.
-3. The **10 GEO features** (ranking emphasis, user intent matching, competitive edge, social proof, authority signals, scannability, citation density, structured data, factual language, and freshness) consistently appear in higher-ranking content across ChatGPT, Perplexity, and Gemini.
+3. The **10 GEO features** (ranking emphasis, user intent, competitive differentiation, social proof, narrative, authority, USPs, urgency, scannability, and factual accuracy) consistently appear in higher-ranking content across ChatGPT, Perplexity, and Gemini.
 
 | Feature | What E-GEO Does |
 |---------|-----------------|
 | **Ranking Emphasis** | States plainly who the page is best for, with no superlative it can't back |
 | **User Intent** | Directly answers what users are looking for |
-| **Competitive Edge** | Makes the differences your page already states explicit |
+| **Competitive Differentiation** | Makes the differences your page already states explicit |
 | **Social Proof** | Integrates trust signals and testimonials |
 | **Authority** | Surfaces verifiable specifics: credentials, sources, dates |
 | **Scannability** | Structures for easy AI parsing |
