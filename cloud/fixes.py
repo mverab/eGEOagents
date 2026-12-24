@@ -133,7 +133,7 @@ def request_fix(
             raise InvalidInput(f"The page must be on {project['domain']}.")
         match = next((c for c in candidates(conn, project) if c["prompt_id"] == prompt_id), None)
         if match is None:
-            raise InvalidInput("Fixes are for prompts where other pages are cited and yours is not, in the latest run.")
+            raise InvalidInput("Fixes are for prompts where an engine cites other pages and not yours, in the latest run.")
         limit = int(quotas.get("fixes_per_month", 0))
         if fixes_this_month(conn, account_id, now) >= limit:
             raise QuotaExceeded("fixes", limit, f"Your plan allows {limit} fixes a month.")
@@ -313,7 +313,7 @@ def process_fix(
             """UPDATE fixes SET status = ?, outcome = ?, section_heading = ?, original_text = ?, rewritten_text = ?,
                    attempts = ?, violations = ?, report = ?, cost_usd = ?, finished_at = ? WHERE id = ?""",
             (status, outcome, target.get("heading"), captured.get("original"),
-             captured.get("rewritten") if status in (OFFERED, WITHHELD) else None,
+             captured.get("rewritten") if status == OFFERED else None,  # a withheld rewrite is never kept
              int(captured.get("attempts", 0)), json.dumps(violations), json.dumps(report, default=str),
              cost, iso(now), fix_id),
         )

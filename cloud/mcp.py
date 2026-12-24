@@ -163,6 +163,44 @@ TOOLS: List[Dict[str, Any]] = [
                         "openWorldHint": False},
     },
 ]
+TOOLS += [
+    {
+        "name": "list_fixes",
+        "title": "List fixes",
+        "description": ("Prompts where an engine cites other pages and not the project (fix candidates, with the "
+                        "engines and cited URLs), the fixes already requested, and how many are left this month."),
+        "inputSchema": {"type": "object", "properties": {"project_id": _PROJECT_ID},
+                        "required": ["project_id"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "get_fix",
+        "title": "Get a fix",
+        "description": ("One fix: its status (queued, running, rewritten, withheld, no_fix, error), the current and "
+                        "proposed section text when it passed the fidelity check, the violations when it was withheld, "
+                        "and an observational before/after comparison once it is marked deployed."),
+        "inputSchema": {"type": "object", "properties": {
+            "project_id": _PROJECT_ID,
+            "fix_id": {"type": "string", "minLength": 1, "maxLength": 100, "description": "Fix id (fix_...)."}},
+            "required": ["project_id", "fix_id"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": True, "openWorldHint": False},
+    },
+    {
+        "name": "request_fix",
+        "title": "Request a fix",
+        "description": ("Queue a fix: rewrite one section of a page on the project's domain for a prompt, kept only "
+                        "if it passes the fidelity check (one repair attempt). Counts against the monthly fixes. "
+                        "Ready in a few minutes; check get_fix."),
+        "inputSchema": {"type": "object", "properties": {
+            "project_id": _PROJECT_ID,
+            "prompt_id": {"type": "string", "minLength": 1, "maxLength": 100, "description": "Prompt id (prm_...)."},
+            "page_url": {"type": "string", "minLength": 1, "maxLength": 2000,
+                         "description": "The project's page that should answer the prompt."}},
+            "required": ["project_id", "prompt_id", "page_url"], "additionalProperties": False},
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False,
+                        "openWorldHint": True},
+    },
+]
 _TOOLS_BY_NAME = {tool["name"]: tool for tool in TOOLS}
 
 
@@ -287,6 +325,14 @@ def build_router(
         if name == "queue_run":
             return api.queue_run(conn, account_id, args["project_id"], quotas_for=quotas_for,
                                  tracking_allowed=tracking_allowed, now=now)
+        if name == "list_fixes":
+            return api.list_fix_data(conn, account_id, args["project_id"], quotas_for=quotas_for,
+                                     env=settings.env, now=now)
+        if name == "get_fix":
+            return api.get_fix_data(conn, account_id, args["project_id"], args["fix_id"])
+        if name == "request_fix":
+            return api.request_fix_data(conn, account_id, args["project_id"], args["prompt_id"], args["page_url"],
+                                        quotas_for=quotas_for, env=settings.env, now=now)
         raise RpcError(INVALID_PARAMS, f"Unknown tool: {name}")  # pragma: no cover - checked before
 
     def dispatch(conn: sqlite3.Connection, account: sqlite3.Row, method: str, params: Any) -> Dict[str, Any]:

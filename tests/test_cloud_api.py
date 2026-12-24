@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass
 from datetime import timedelta
+import json
+import re
 from pathlib import Path
 from typing import Any, Dict
 
@@ -415,3 +417,87 @@ def test_account_export_lists_tokens_without_hashes(seeded: Seeded) -> None:
     exported = seeded.client.get("/account/export").json()
     assert [t["name"] for t in exported["api_tokens"]] == ["test"]
     assert seeded.token not in str(exported) and "token_hash" not in str(exported)
+
+
+# ---- fixes ------------------------------------------------------------------------------------
+
+
+def with_fixes(seeded: Seeded) -> Seeded:
+    """Same database, an app whose environment enables fixes (offline mock)."""
+    from dataclasses import replace
+
+    from cloud.app import create_app
+
+    env = seeded.env
+    env.settings = replace(env.settings, env={"GEO_EVAL_MOCK": "1"})
+    env.app = create_app(env.settings, mailer=env.mailer, clock=env.clock)
+    # A newer run where OpenAI cites only rival.com for "best crm": a fix candidate.
+    env.clock.advance(days=7)
+    run_worker(env, {"openai": ScriptedEngine("openai", {"best crm": ("https://rival.com/x",)})})
+    return seeded
+
+
+def test_fix_endpoints(seeded: Seeded) -> None:
+    pid = seeded.project_id
+    unavailable = seeded.env.client().post(f"/api/v1/projects/{pid}/fixes", headers=bearer(seeded.token),
+                                           json={"prompt_id": seeded.prompt_id, "page_url": "https://acme.io/"})
+    assert unavailable.status_code == 503 and unavailable.json()["error"]["code"] == "fixes_unavailable"
+    with_fixes(seeded)
+    listed = seeded.get(f"/api/v1/projects/{pid}/fixes").json()
+    assert listed["available"] is True and listed["fixes_left"] == 20 and listed["fixes"] == []
+    assert [(c["prompt"], c["missing_on"], c["sources"]) for c in listed["candidates"]] == [
+        ("best crm", ["ChatGPT (OpenAI web search)"], ["https://rival.com/x"])]
+    client = seeded.env.client()
+    bad = client.post(f"/api/v1/projects/{pid}/fixes", headers=bearer(seeded.token),
+                      json={"prompt_id": seeded.prompt_id, "page_url": "https://evil.example/"})
+    assert bad.status_code == 400 and "must be on acme.io" in bad.json()["error"]["message"]
+    assert client.post(f"/api/v1/projects/{pid}/fixes", headers=bearer(seeded.token),
+                       content=b"[]").status_code == 400
+    created = client.post(f"/api/v1/projects/{pid}/fixes", headers=bearer(seeded.token),
+                          json={"prompt_id": seeded.prompt_id, "page_url": "acme.io/crm"})
+    assert created.status_code == 202, created.text
+    fix = created.json()["fix"]
+    assert fix["status"] == "queued" and fix["page_url"] == "https://acme.io/crm" and fix["rewritten_text"] is None
+    with seeded.env.db() as conn:
+        conn.execute("UPDATE fixes SET status = 'withheld', rewritten_text = 'secret claim', "
+                     "violations = '[\"claim_added:leading\"]' WHERE id = ?", (fix["id"],))
+    got = seeded.get(f"/api/v1/projects/{pid}/fixes/{fix['id']}").json()
+    assert got["fix"]["violations"] == ["claim_added:leading"] and got["fix"]["rewritten_text"] is None
+    assert "secret claim" not in json.dumps(got) and got["comparison"] is None
+    assert seeded.get(f"/api/v1/projects/{pid}/fixes/fix_nope").status_code == 404
+
+
+def test_fix_endpoints_are_scoped_to_the_account(seeded: Seeded) -> None:
+    env = with_fixes(seeded).env
+    stranger = env.client()
+    sign_in(env, stranger, "stranger@example.com")
+    token = token_for(env, "stranger@example.com")
+    pid = seeded.project_id
+    assert seeded.get(f"/api/v1/projects/{pid}/fixes", token=token).status_code == 404
+    res = env.client().post(f"/api/v1/projects/{pid}/fixes", headers=bearer(token),
+                            json={"prompt_id": seeded.prompt_id, "page_url": "https://acme.io/"})
+    assert res.status_code == 404
+    with env.db() as conn:
+        assert conn.execute("SELECT COUNT(*) FROM fixes").fetchone()[0] == 0
+
+
+def test_account_page_creates_shows_once_and_revokes_tokens(tmp_path: Path) -> None:
+    env = Env(tmp_path, billing_on=False)
+    client = env.client()
+    sign_in(env, client)
+    created = post(client, "/account/tokens", {"name": "Claude Desktop"})
+    assert created.status_code == 200 and created.headers["cache-control"] == "no-store"
+    raw = re.search(r"(egeo_[A-Za-z0-9_\-]+)", created.text).group(1)
+    assert "http://testserver/mcp" in created.text
+    page = client.get("/account").text
+    assert "Claude Desktop" in page and raw not in page and "never" in page
+    assert env.client().get("/api/v1/projects", headers=bearer(raw)).status_code == 200
+    token_id = re.search(r'/account/tokens/(tok_[a-z0-9]+)/revoke', page).group(1)
+    stranger = env.client()
+    sign_in(env, stranger, "stranger@example.com")
+    post(stranger, f"/account/tokens/{token_id}/revoke", {})
+    assert env.client().get("/api/v1/projects", headers=bearer(raw)).status_code == 200  # not theirs
+    assert post(client, f"/account/tokens/{token_id}/revoke", {}).status_code == 303
+    assert env.client().get("/api/v1/projects", headers=bearer(raw)).status_code == 401
+    assert "revoked" in client.get("/account").text
+    assert client.post("/account/tokens", data={"name": "x"}).status_code == 403  # no CSRF token

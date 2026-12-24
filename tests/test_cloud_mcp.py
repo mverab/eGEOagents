@@ -26,7 +26,8 @@ from test_cloud_app import new_project, sign_in  # noqa: E402
 from test_cloud_integration import tracked_project  # noqa: E402
 
 ACCEPT = "application/json, text/event-stream"
-TOOL_NAMES = ["list_projects", "get_project", "get_visibility", "get_prompt_answers", "list_runs", "queue_run"]
+TOOL_NAMES = ["list_projects", "get_project", "get_visibility", "get_prompt_answers", "list_runs", "queue_run",
+              "list_fixes", "get_fix", "request_fix"]
 
 
 def post_mcp(client: TestClient, token: Optional[str], body: Any, **headers: str):
@@ -146,7 +147,8 @@ def test_tools_list(seeded: Seeded) -> None:
         "type": "integer", "minimum": 1, "maximum": 365, "default": 28, "description": "Window length in days."}
     assert by_name["get_prompt_answers"]["inputSchema"]["required"] == ["project_id", "prompt_id"]
     assert by_name["queue_run"]["annotations"]["readOnlyHint"] is False
-    assert all(by_name[n]["annotations"]["readOnlyHint"] for n in TOOL_NAMES[:-1])
+    writes = {"queue_run", "request_fix"}
+    assert all(by_name[n]["annotations"]["readOnlyHint"] is (n not in writes) for n in TOOL_NAMES)
 
 
 def test_tools_return_the_same_json_as_the_rest_api(seeded: Seeded) -> None:
@@ -460,3 +462,21 @@ def test_official_sdk_client_round_trip(seeded: Seeded, mode: str) -> None:
         if mode == "auto":
             pytest.skip("mcp 1.x has no auto mode")
         asyncio.run(with_v1())
+
+
+def test_fix_tools_mirror_the_rest_endpoints(seeded: Seeded) -> None:
+    from test_cloud_api import with_fixes
+
+    with_fixes(seeded)
+    pid = seeded.project_id
+    listed = call_tool(seeded, "list_fixes", {"project_id": pid})
+    assert listed["isError"] is False
+    assert listed["structuredContent"] == seeded.get(f"/api/v1/projects/{pid}/fixes").json()
+    requested = call_tool(seeded, "request_fix", {"project_id": pid, "prompt_id": seeded.prompt_id,
+                                                  "page_url": "https://acme.io/"})
+    fix_id = requested["structuredContent"]["fix"]["id"]
+    got = call_tool(seeded, "get_fix", {"project_id": pid, "fix_id": fix_id})
+    assert got["structuredContent"] == seeded.get(f"/api/v1/projects/{pid}/fixes/{fix_id}").json()
+    refused = call_tool(seeded, "request_fix", {"project_id": pid, "prompt_id": seeded.prompt_id,
+                                                "page_url": "https://evil.example/"})
+    assert refused["isError"] is True and refused["structuredContent"]["error"]["code"] == "invalid_parameter"

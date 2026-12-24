@@ -127,6 +127,7 @@ def test_rewrite_that_keeps_failing_is_withheld(tmp_path: Path) -> None:
     page = client.get(f"/projects/{project_id}/fixes/{fix_id}").text
     assert "Withheld" in page and "claim_added:leading" in page
     assert "industry-leading" not in page  # a withheld rewrite is never shown
+    assert "industry-leading" not in client.get("/account/export").text  # nor kept
 
 
 def test_fetch_failure_is_an_error_that_does_not_count(tmp_path: Path) -> None:

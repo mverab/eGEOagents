@@ -15,11 +15,12 @@ from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, Iterator, Mapping, Optional
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from fastapi.routing import APIRoute
 
-from . import dashboard, projects, tokens, worker
+from . import dashboard, fixes, projects, tokens, worker
 from .clock import Clock, iso
 from .metrics import PositionStat, Rate, WindowMetrics, citation_rate, share_of_voice, window_metrics
 from .runtime import load_analyses
@@ -229,7 +230,7 @@ def list_runs(conn: sqlite3.Connection, account_id: str, project_id: str, *,
         """SELECT r.id, r.kind, r.status, r.skip_reason, r.created_at, r.started_at, r.finished_at,
                   (SELECT COUNT(*) FROM answers a WHERE a.run_id = r.id) AS answers,
                   (SELECT COUNT(*) FROM answers a WHERE a.run_id = r.id AND a.status != 'ok') AS missing
-           FROM runs r WHERE r.project_id = ? ORDER BY r.created_at DESC, r.id DESC LIMIT ?""",
+           FROM runs r WHERE r.project_id = ? ORDER BY r.created_at DESC, r.rowid DESC LIMIT ?""",
         (project["id"], limit),
     ).fetchall()
     return {"project_id": project["id"], "runs": [dict(r) for r in rows]}
@@ -257,6 +258,78 @@ def queue_run(conn: sqlite3.Connection, account_id: str, project_id: str, *, quo
                 "created_at": iso(now)},
         "manual_runs_left": left,
     }
+
+
+# ---- fixes ---------------------------------------------------------------------------------
+
+
+def _fix_public(fix: Mapping[str, Any]) -> Dict[str, Any]:
+    """A fix as the API shows it: the proposed text only for an offered fix."""
+    offered = fix["status"] == fixes.OFFERED
+    return {
+        "id": fix["id"], "prompt_id": fix.get("prompt_id"), "prompt": fix.get("prompt"), "page_url": fix["page_url"],
+        "status": fix["status"], "outcome": fix.get("outcome"), "created_at": fix["created_at"],
+        "finished_at": fix.get("finished_at"), "deployed_at": fix.get("deployed_at"),
+        "section_heading": fix.get("section_heading") if offered else None,
+        "original_text": fix.get("original_text") if offered else None,
+        "rewritten_text": fix.get("rewritten_text") if offered else None,
+        "attempts": fix.get("attempts"),
+        "violations": list(fix.get("violations") or []) if fix["status"] == fixes.WITHHELD else [],
+        "sources": list(fix.get("sources") or []),
+    }
+
+
+def list_fix_data(conn: sqlite3.Connection, account_id: str, project_id: str, *, quotas_for: QuotaProvider,
+                  env: Mapping[str, str], now: datetime) -> Dict[str, Any]:
+    project = _project(conn, account_id, project_id)
+    limit = int(quotas_for(conn, account_id).get("fixes_per_month", 0))
+    return {
+        "project_id": project["id"],
+        "available": fixes.fixes_available(env),
+        "fixes_left": max(limit - fixes.fixes_this_month(conn, account_id, now), 0),
+        "candidates": fixes.candidates(conn, project),
+        "fixes": [{"id": f["id"], "prompt": f["prompt"], "page_url": f["page_url"], "status": f["status"],
+                   "created_at": f["created_at"], "deployed_at": f["deployed_at"]}
+                  for f in fixes.list_fixes(conn, account_id, project["id"])],
+    }
+
+
+def get_fix_data(conn: sqlite3.Connection, account_id: str, project_id: str, fix_id: str) -> Dict[str, Any]:
+    project = _project(conn, account_id, project_id)
+    fix = fixes.get_fix(conn, account_id, project["id"], str(fix_id))
+    if fix is None:
+        raise ApiError(404, "not_found", "Fix not found.")
+    out = {"fix": _fix_public(fix), "comparison": None}
+    comparison = fixes.remeasure(conn, fix, project["domain"])
+    if comparison is not None:
+        out["comparison"] = {
+            "label": "observational", "note": comparison.note,
+            "before": {"answers": comparison.before.n, "citation_rate": rate_dict(comparison.before.citation_rate),
+                       "visibility_rate": rate_dict(comparison.before.visibility_rate)},
+            "after": {"answers": comparison.after.n, "citation_rate": rate_dict(comparison.after.citation_rate),
+                      "visibility_rate": rate_dict(comparison.after.visibility_rate)},
+        }
+    return out
+
+
+def request_fix_data(conn: sqlite3.Connection, account_id: str, project_id: str, prompt_id: Any, page_url: Any, *,
+                     quotas_for: QuotaProvider, env: Mapping[str, str], now: datetime) -> Dict[str, Any]:
+    """Queue a fix: 503 when fixes are not configured, 402 without a plan, 429 at the cap."""
+    project = _project(conn, account_id, project_id)
+    if not isinstance(prompt_id, str) or not prompt_id or not isinstance(page_url, str) or not page_url:
+        raise ApiError(400, "invalid_parameter", "prompt_id and page_url are required strings.")
+    if not fixes.fixes_available(env):
+        raise ApiError(503, "fixes_unavailable", "Fixes are not configured on this instance.")
+    quotas = quotas_for(conn, account_id)
+    try:
+        fix_id = fixes.request_fix(conn, account_id, project["id"], prompt_id, page_url, quotas=quotas, now=now)
+    except projects.QuotaExceeded as exc:
+        if not int(quotas.get("fixes_per_month", 0)):
+            raise ApiError(402, "plan_required", "Fixes need an active plan.") from None
+        raise ApiError(429, "fix_limit", exc.message) from None
+    except projects.InvalidInput as exc:
+        raise ApiError(400, "invalid_parameter", str(exc)) from None
+    return get_fix_data(conn, account_id, project["id"], fix_id)
 
 
 # ---- router -------------------------------------------------------------------------------
@@ -334,6 +407,28 @@ def build_router(
         return queue_run(db, account["id"], project_id, quotas_for=quotas_for,
                          tracking_allowed=tracking_allowed, now=clock())
 
+    @router.get("/projects/{project_id}/fixes")
+    def api_list_fixes(project_id: str, account: sqlite3.Row = Depends(token_account),
+                       db: sqlite3.Connection = Depends(get_db)) -> Dict[str, Any]:
+        return list_fix_data(db, account["id"], project_id, quotas_for=quotas_for, env=settings.env, now=clock())
+
+    @router.get("/projects/{project_id}/fixes/{fix_id}")
+    def api_get_fix(project_id: str, fix_id: str, account: sqlite3.Row = Depends(token_account),
+                    db: sqlite3.Connection = Depends(get_db)) -> Dict[str, Any]:
+        return get_fix_data(db, account["id"], project_id, fix_id)
+
+    @router.post("/projects/{project_id}/fixes", status_code=202)
+    async def api_request_fix(project_id: str, request: Request, account: sqlite3.Row = Depends(token_account),
+                              db: sqlite3.Connection = Depends(get_db)) -> Dict[str, Any]:
+        try:
+            body = await request.json()
+        except ValueError:
+            raise ApiError(400, "invalid_parameter", "The body must be JSON: {\"prompt_id\": ..., \"page_url\": ...}.") from None
+        if not isinstance(body, dict):
+            raise ApiError(400, "invalid_parameter", "The body must be a JSON object.")
+        return await run_in_threadpool(request_fix_data, db, account["id"], project_id, body.get("prompt_id"),
+                                       body.get("page_url"), quotas_for=quotas_for, env=settings.env, now=clock())
+
     return router
 
 
@@ -343,10 +438,13 @@ __all__ = [
     "authenticate",
     "bearer_token",
     "build_router",
+    "get_fix_data",
     "get_project",
+    "list_fix_data",
     "list_projects",
     "list_runs",
     "prompt_answers",
     "queue_run",
+    "request_fix_data",
     "visibility",
 ]

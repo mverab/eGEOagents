@@ -19,7 +19,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
 
 from . import account as account_ops
-from . import account as account_data, audits, auth, billing, dashboard, fixes, projects, runtime, worker
+from . import api, audits, auth, billing, dashboard, fixes, mcp, projects, runtime, tokens, worker
 from .clock import Clock, iso, parse_iso, utcnow
 from .db import connect, migrate, tx
 from .mailer import Email, Mailer, build_mailer
@@ -77,7 +77,8 @@ def create_app(
     app = FastAPI(title=settings.app_name, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings, app.state.mailer, app.state.clock = settings, mailer, clock
     templates = Jinja2Templates(directory=str(HERE / "templates"))
-    templates.env.globals.update(app_name=settings.app_name, billing_enabled=settings.billing_enabled)
+    templates.env.globals.update(app_name=settings.app_name, billing_enabled=settings.billing_enabled,
+                                 base_url=settings.base_url.rstrip("/"))
     templates.env.filters["rate"] = dashboard.format_rate
     templates.env.filters["rate_cell"] = dashboard.rate_cell
     templates.env.filters["when"] = dashboard.when
@@ -400,8 +401,33 @@ def create_app(
     @app.get("/account")
     def account_page(request: Request, account: sqlite3.Row = Depends(require_account),
                      db: sqlite3.Connection = Depends(get_db)) -> Response:
-        return render(request, "account.html", account=account,
-                      usage=projects.usage_summary(db, account["id"]), quotas=quotas(db, account))
+        return account_view(request, db, account)
+
+    def account_view(request: Request, db: sqlite3.Connection, account: sqlite3.Row, status: int = 200,
+                     new_token: Optional[Dict[str, Any]] = None, token_error: str = "") -> Response:
+        return render(request, "account.html", status, account=account,
+                      usage=projects.usage_summary(db, account["id"]), quotas=quotas(db, account),
+                      api_tokens=tokens.list_tokens(db, account["id"]), new_token=new_token,
+                      token_error=token_error, max_tokens=tokens.MAX_ACTIVE_TOKENS)
+
+    @app.post("/account/tokens")
+    def token_create(request: Request, form: Dict[str, str] = Depends(checked_form),
+                     account: sqlite3.Row = Depends(require_account),
+                     db: sqlite3.Connection = Depends(get_db)) -> Response:
+        try:
+            created = tokens.create_token(db, account["id"], form.get("name", ""), clock())
+        except projects.QuotaExceeded as exc:
+            return account_view(request, db, account, 403, token_error=exc.message)
+        response = account_view(request, db, account, new_token=created)
+        response.headers["Cache-Control"] = "no-store"  # the raw token is on this page only once
+        return response
+
+    @app.post("/account/tokens/{token_id}/revoke")
+    def token_revoke(request: Request, token_id: str, form: Dict[str, str] = Depends(checked_form),
+                     account: sqlite3.Row = Depends(require_account),
+                     db: sqlite3.Connection = Depends(get_db)) -> Response:
+        tokens.revoke_token(db, account["id"], token_id, clock())
+        return redirect("/account#api")
 
     @app.get("/account/export")
     def account_export(account: sqlite3.Row = Depends(require_account),
@@ -534,7 +560,7 @@ def create_app(
         project = projects.get_project(db, account["id"], project_id)
         if project is None:
             raise projects.NotFound(project_id)
-        return Response(account_data.project_csv(db, project_id), media_type="text/csv; charset=utf-8",
+        return Response(account_ops.project_csv(db, project_id), media_type="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f'attachment; filename="{project["domain"]}-answers.csv"'})
 
     @app.get("/projects/{project_id}/export.json")
@@ -543,7 +569,7 @@ def create_app(
         row = db.execute("SELECT * FROM projects WHERE id = ? AND account_id = ?", (project_id, account["id"])).fetchone()
         if row is None:
             raise projects.NotFound(project_id)
-        return JSONResponse(account_data.export_project(db, row),
+        return JSONResponse(account_ops.export_project(db, row),
                             headers={"Content-Disposition": f'attachment; filename="{row["domain"]}.json"'})
 
     @app.post("/account/emails")
@@ -650,7 +676,6 @@ def create_app(
         result = await run_in_threadpool(process_event, event)
         return JSONResponse({"received": True, "result": result})
 
-    from . import api, mcp  # here, not at the top, so the API wiring stays in one block
     app.include_router(api.build_router(settings=settings, clock=clock, get_db=get_db,
                                         quotas_for=quota_provider, tracking_allowed=tracking_allowed))
     app.include_router(mcp.build_router(settings=settings, clock=clock, get_db=get_db,
