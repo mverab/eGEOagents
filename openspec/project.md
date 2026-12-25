@@ -13,7 +13,7 @@ E-GEO is an open-source (MIT) Generative Engine Optimization (GEO) / Answer Engi
 - Developers who use Claude Code or another agent runtime
 - Agencies that need evidence for their GEO work
 
-**Evidence rules:** stars, clones and referrals are interest signals, not adoption. A simulated ranking is low confidence. Observed citations come from the loop-mode collectors. See `openspec/changes/validate-evidence-loop-roadmap` for the gates before the next product expansion.
+**Evidence rules:** stars, clones and referrals are interest signals, not adoption. A simulated ranking is low confidence. Observed citations come from the loop-mode collectors and the hosted app's engine runs; a missing answer is never counted as "not cited", and rates carry their sample size and interval. On 2026-12-24 the owner chose to build the hosted app without waiting on adoption gates (`add-hosted-app`); the earlier gates are archived in `openspec/changes/archive/2026-12-25-validate-evidence-loop-roadmap`.
 
 ## Product Surfaces
 
@@ -25,6 +25,7 @@ E-GEO is an open-source (MIT) Generative Engine Optimization (GEO) / Answer Engi
 | Agent skills | Published on skills.sh (`npx skills add https://github.com/mverab/eGEOagents`) | `.claude/skills/` |
 | Public URL audit | Free audit form on egeoagents.com backed by `api.egeoagents.com` | `egeo/url_audit.py`, `egeo/audit_service.py`, `deploy/audit-service/`, `docs/audit-service.md` |
 | Docs site | egeoagents.com (Astro Starlight), case study, guides, `llms.txt` | `site/` |
+| Hosted app (open source) | app.egeoagents.com: weekly citation tracking on four engines, dashboard, alerts, fixes through the fidelity gate, page audits, REST API and MCP; one paid plan via Stripe, billing off when self-hosted | `cloud/`, `deploy/cloud/`, `openspec/changes/add-hosted-app` |
 
 ## Tech Stack
 

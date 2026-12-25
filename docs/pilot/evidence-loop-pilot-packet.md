@@ -2,7 +2,8 @@
 
 **Status:** draft for owner review, 2026-11-26. Nothing in this file is authorized yet.
 No one has been contacted, no session has been scheduled and no budget has been spent.
-Roadmap: `openspec/changes/validate-evidence-loop-roadmap` (task 2.1, Phase 2, Gate V).
+Roadmap: `openspec/changes/archive/2026-12-25-validate-evidence-loop-roadmap` (task 2.1, Phase 2, Gate V).
+**Superseded 2026-12-24:** the owner chose to build the hosted app without this pilot gate; the packet is kept for reference.
 
 **What approval means.** Approving this packet authorizes sending the recruitment message
 below to people the owner picks, running the two sessions as scripted, and spending up to the
