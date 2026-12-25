@@ -109,6 +109,7 @@ The main ones:
 | `TYPESAFE_API_KEY` (+ `OPENAI_API_KEY`) | | Fixes (fidelity judge and rewriter); `GEO_EVAL_MOCK=1` for an offline demo |
 | `EGEO_CLOUD_DAILY_BUDGET_USD`, `EGEO_CLOUD_ACCOUNT_MONTHLY_USD` | `20`, `15` | Cost caps; a run that does not fit is skipped with the reason |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | | All three turn billing on |
+| `EGEO_CLOUD_TERMS_URL`, `EGEO_CLOUD_PRIVACY_URL` | | Links in the footer and on sign-in; empty hides them |
 
 ## API and MCP
 

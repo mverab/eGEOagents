@@ -20,6 +20,10 @@ class Settings:
     stripe_secret_key: str = field(default="", repr=False)
     stripe_webhook_secret: str = field(default="", repr=False)
     stripe_price_id: str = ""
+    # Links to the operator's terms of service and privacy policy, shown in the footer and on
+    # sign-in. Empty hides them (a self-hosted instance for one team needs none).
+    terms_url: str = ""
+    privacy_url: str = ""
     # The whole environment, for engine keys (cloud.engines.build_engines).
     env: Mapping[str, str] = field(default_factory=dict, repr=False, compare=False)
 
@@ -52,5 +56,7 @@ class Settings:
             stripe_secret_key=get("STRIPE_SECRET_KEY", ""),
             stripe_webhook_secret=get("STRIPE_WEBHOOK_SECRET", ""),
             stripe_price_id=get("STRIPE_PRICE_ID", ""),
+            terms_url=get("EGEO_CLOUD_TERMS_URL", ""),
+            privacy_url=get("EGEO_CLOUD_PRIVACY_URL", ""),
             env=env,
         )

@@ -30,6 +30,8 @@
   <footer class="foot">
     <a href="https://github.com/mverab/eGEOagents">Open source (MIT)</a>
     · <a href="https://egeoagents.com/">egeoagents.com</a>
+    {% if terms_url %}· <a href="{{ terms_url }}">Terms</a>{% endif %}
+    {% if privacy_url %}· <a href="{{ privacy_url }}">Privacy</a>{% endif %}
   </footer>
 </body>
 </html>

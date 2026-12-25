@@ -11,5 +11,10 @@
     <input id="email" name="email" type="email" autocomplete="email" required value="{{ email or '' }}">
     <button type="submit">Email me a sign-in link</button>
   </form>
+  {% if terms_url and privacy_url %}
+  <p class="muted">By signing in you agree to the <a href="{{ terms_url }}">terms of service</a> and the <a href="{{ privacy_url }}">privacy policy</a>.</p>
+  {% elif privacy_url %}
+  <p class="muted">See the <a href="{{ privacy_url }}">privacy policy</a> for what the app stores.</p>
+  {% endif %}
 </section>
 {% endblock %}
