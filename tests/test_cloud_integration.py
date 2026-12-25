@@ -57,9 +57,9 @@ class FakeStripe:
 
 
 class Env:
-    def __init__(self, tmp_path: Path, billing_on: bool = True) -> None:
+    def __init__(self, tmp_path: Path, billing_on: bool = True, yearly: str = "") -> None:
         stripe_settings = dict(stripe_secret_key="sk_test_x", stripe_webhook_secret=WHSEC,
-                               stripe_price_id="price_pro") if billing_on else {}
+                               stripe_price_id="price_pro", stripe_price_id_yearly=yearly) if billing_on else {}
         self.settings = Settings(db_path=str(tmp_path / "cloud.sqlite3"), base_url="http://testserver",
                                  **stripe_settings)
         self.mailer = ConsoleMailer()
@@ -133,6 +133,35 @@ def test_checkout_then_webhook_activates_the_plan(tmp_path: Path) -> None:
     # A second checkout while active is refused (no double subscription).
     assert post(client, "/billing/checkout", {}).headers["location"] == "/billing"
     assert len(env.stripe.checkouts) == 1
+
+
+def test_monthly_only_by_default(tmp_path: Path) -> None:
+    env = Env(tmp_path)
+    client = env.client()
+    sign_in(env, client)
+    page = client.get("/billing").text
+    assert "Start Pro with Stripe" in page and "Pay yearly" not in page
+    assert post(client, "/billing/checkout", {"interval": "year"}).status_code == 400
+    assert env.stripe.checkouts == []
+
+
+def test_yearly_price_is_offered_when_set(tmp_path: Path) -> None:
+    env = Env(tmp_path, yearly="price_pro_yearly")
+    client = env.client()
+    sign_in(env, client)
+    page = client.get("/billing").text
+    assert "Pay monthly with Stripe" in page and "Pay yearly with Stripe" in page
+    assert post(client, "/billing/checkout", {"interval": "year"}).status_code == 303
+    assert env.stripe.checkouts[-1]["price_id"] == "price_pro_yearly"
+    assert post(client, "/billing/checkout", {"interval": "month"}).status_code == 303
+    assert env.stripe.checkouts[-1]["price_id"] == "price_pro"
+    response = post(client, "/billing/checkout", {"interval": "weekly"})
+    assert response.status_code == 400 and "Choose monthly or yearly" in response.text
+    assert len(env.stripe.checkouts) == 2
+    # The webhook does not depend on the price: a yearly subscription activates the plan.
+    subscribe(env, client)
+    assert "Plan: <strong>Pro</strong>" in client.get("/billing").text
+    assert Settings.from_env({"STRIPE_PRICE_ID_YEARLY": "price_y"}).stripe_price_id_yearly == "price_y"
 
 
 def test_webhook_signature_and_idempotency(tmp_path: Path) -> None:

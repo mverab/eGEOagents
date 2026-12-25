@@ -600,7 +600,7 @@ def create_app(
         if state and state.status == "past_due" and state.past_due_since:
             grace_ends = iso(parse_iso(state.past_due_since) + timedelta(days=billing.GRACE_DAYS))
         return {"state": state, "active": tracking_allowed(db, account["id"]), "grace_ends": grace_ends,
-                "quotas": billing.PRO_QUOTAS}
+                "quotas": billing.PRO_QUOTAS, "yearly": bool(settings.stripe_price_id_yearly)}
 
     @app.get("/billing")
     def billing_page(request: Request, checkout: str = "", account: sqlite3.Row = Depends(require_account),
@@ -619,9 +619,17 @@ def create_app(
             raise projects.NotFound("billing")
         if tracking_allowed(db, account["id"]):
             return redirect("/billing")  # never a second subscription
+        interval = form.get("interval") or "month"
+        if interval == "year" and settings.stripe_price_id_yearly:
+            price_id = settings.stripe_price_id_yearly
+        elif interval == "month":
+            price_id = settings.stripe_price_id
+        else:
+            return render(request, "billing.html", 400, account=account, checkout="",
+                          error="Choose monthly or yearly billing.", **billing_page_context(db, account))
         try:
             session = stripe.create_checkout_session(
-                price_id=settings.stripe_price_id, customer_email=account["email"],
+                price_id=price_id, customer_email=account["email"],
                 client_reference_id=account["id"], success_url=settings.url("/billing?checkout=success"),
                 cancel_url=settings.url("/billing"),
             )

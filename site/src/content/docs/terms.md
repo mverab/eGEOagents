@@ -21,13 +21,13 @@ The app's code is open-source software under the MIT license. These terms cover 
 
 ## 2. The Pro plan and payment
 
-- **Price.** Pro is a monthly subscription, billed through Stripe at the price shown on the [pricing page](/pricing/) when you subscribe. A founding price stays with your subscription for as long as it remains active.
+- **Price.** Pro is a subscription billed monthly or, where offered, yearly, through Stripe at the price shown on the [pricing page](/pricing/) when you subscribe. A founding price stays with your subscription for as long as it remains active.
 - **Taxes.** [FILL: whether prices include taxes such as VAT, and who collects them]
 - **Renewal and cancellation.**
-  - Your subscription renews every month until you cancel.
+  - Your subscription renews at the end of each billing period, a month or a year, until you cancel.
   - You can cancel at any time from the billing page, which opens Stripe's customer portal.
   - After you cancel, Pro stays active until the end of the period you have paid for, and you are not charged again.
-- **Refunds.** [FILL: refund policy, e.g. "Payments are not refunded for partial months, except where the law requires it."]
+- **Refunds.** [FILL: refund policy, e.g. "Payments are not refunded for partial billing periods, except where the law requires it."]
 - **Price changes.** We will email you at least [FILL: e.g. 30 days] before a new price applies to your subscription. You can cancel before then.
 - **Failed payments.** If a payment fails, tracking continues for 7 days and then pauses until the payment goes through. Your history stays readable.
 - **Without a subscription.** You can sign in and read your existing data, but you cannot add projects or prompts, or run tracking, fixes or audits.

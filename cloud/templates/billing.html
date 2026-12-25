@@ -21,10 +21,27 @@
   <li>Email alerts when a prompt gains or loses a citation, and a weekly digest</li>
   <li>{{ quotas.fixes_per_month }} fixes a month that pass the fidelity check; API and MCP access</li>
 </ul>
+{% if yearly %}
+<div class="actions">
+  <form method="post" action="/billing/checkout">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="interval" value="month">
+    <button type="submit">Pay monthly with Stripe</button>
+  </form>
+  <form method="post" action="/billing/checkout">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="interval" value="year">
+    <button type="submit" class="secondary">Pay yearly with Stripe</button>
+  </form>
+</div>
+<p class="muted">Stripe shows the price before you pay.</p>
+{% else %}
 <form method="post" action="/billing/checkout">
   <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="interval" value="month">
   <button type="submit">Start Pro with Stripe</button>
 </form>
+{% endif %}
 {% endif %}
 
 {% if state %}
