@@ -91,6 +91,7 @@ geo-optimizer-skill (Auriti-Labs, 895 stars, MIT): CLI + Python library + MCP + 
 - https://egeoagents.com/concepts/geo-vs-seo/
 - https://egeoagents.com/compare/e-geo-vs-geo-optimizer-skill/
 - https://egeoagents.com/compare/geo-tools-2026/
+- https://egeoagents.com/compare/ai-visibility-trackers/ — E-GEO Pro vs Otterly.AI, Peec AI, Semrush AI Visibility, OpenSEO and Elmo, entry plans as listed on 2026-12-25; daily trackers check more often and cover more engines; Pro adds fixes checked by egeo.fidelity and observational re-measurement
 - https://egeoagents.com/concepts/what-is-llms-txt/
 - https://egeoagents.com/concepts/geo-features/
 - https://egeoagents.com/guides/rank-in-chatgpt-search/

@@ -84,6 +84,7 @@ P="$DIST/pricing/index.html"
 C="$DIST/docs/cloud/index.html"
 T="$DIST/terms/index.html"
 V="$DIST/privacy/index.html"
+K="$DIST/compare/ai-visibility-trackers/index.html"
 if [ "${PUBLIC_APP_ENABLED:-}" = "true" ]; then
   check "$P" "pricing page built (PUBLIC_APP_ENABLED=true)"
   check "$C" "hosted app docs page built (PUBLIC_APP_ENABLED=true)"
@@ -122,6 +123,18 @@ if [ "${PUBLIC_APP_ENABLED:-}" = "true" ]; then
   for text in 'customer portal' '7 days' 'observational' 'MIT license'; do
     grep_check "$text" "$T" "/terms/ has: $text"
   done
+  # hosted trackers comparison (task 9.4) and the hosted-app notes on the existing compare pages
+  check "$K" "hosted trackers comparison built (PUBLIC_APP_ENABLED=true)"
+  grep_check "href=\"/compare/ai-visibility-trackers/\"" "$P" "/pricing/ links /compare/ai-visibility-trackers/"
+  grep_check "<loc>https://egeoagents.com/compare/ai-visibility-trackers/</loc>" "$DIST/sitemap-0.xml" "sitemap lists /compare/ai-visibility-trackers/"
+  grep_check "https://egeoagents.com/compare/ai-visibility-trackers/" "$DIST/llms.txt" "llms.txt lists /compare/ai-visibility-trackers/"
+  grep_check 'href="/compare/ai-visibility-trackers/"' "$DIST/docs/getting-started/index.html" "sidebar links /compare/ai-visibility-trackers/"
+  for page in guides/track-ai-citations compare/geo-tools-2026 compare/e-geo-vs-geo-optimizer-skill; do
+    grep_check 'href="/compare/ai-visibility-trackers/"' "$DIST/$page/index.html" "/$page/ links the hosted trackers comparison"
+  done
+  for text in 'Last verified' 'Otterly' 'Peec AI' 'Semrush' 'OpenSEO' 'Elmo' 'observational' 'weekly'; do
+    grep_check "$text" "$K" "/compare/ai-visibility-trackers/ has: $text"
+  done
   if grep -qE '\[FILL|Draft for the owner' "$T" "$V" 2>/dev/null; then
     echo "FAIL  /terms/ or /privacy/ still has [FILL: ...] placeholders or the draft notice: the owner must approve the text before PUBLIC_APP_ENABLED=true"
     fail=1
@@ -138,7 +151,7 @@ if [ "${PUBLIC_APP_ENABLED:-}" = "true" ]; then
   fi
   # honest copy: no invented urgency, superlatives or social proof on the new pages
   copy_ok=1
-  for page in "$P" "$C"; do
+  for page in "$P" "$C" "$K"; do
     for word in 'limited time' 'act now' 'hurry' 'spots left' 'only a few' 'industry-leading' 'best-in-class' 'world-class' 'trusted by' 'guaranteed'; do
       if grep -qi "$word" "$page" 2>/dev/null; then
         echo "FAIL  '$word' found in ${page#"$DIST"}"
@@ -147,9 +160,9 @@ if [ "${PUBLIC_APP_ENABLED:-}" = "true" ]; then
       fi
     done
   done
-  [ "$copy_ok" -eq 1 ] && echo "PASS  no invented urgency or unbacked superlatives on /pricing/ and /docs/cloud/"
+  [ "$copy_ok" -eq 1 ] && echo "PASS  no invented urgency or unbacked superlatives on /pricing/, /docs/cloud/ and /compare/ai-visibility-trackers/"
   if command -v python3 >/dev/null 2>&1; then
-    if python3 - "$P" "$C" <<'PY'
+    if python3 - "$P" "$C" "$K" <<'PY'
 import json, re, sys
 for path in sys.argv[1:]:
     html = open(path, encoding="utf-8").read()
@@ -159,25 +172,25 @@ for path in sys.argv[1:]:
         json.loads(b)
 PY
     then
-      echo "PASS  JSON-LD on /pricing/ and /docs/cloud/ parses"
+      echo "PASS  JSON-LD on /pricing/, /docs/cloud/ and /compare/ai-visibility-trackers/ parses"
     else
       echo "FAIL  JSON-LD on /pricing/ or /docs/cloud/ does not parse"
       fail=1
     fi
   fi
 else
-  if [ -e "$P" ] || [ -e "$C" ] || [ -e "$T" ] || [ -e "$V" ]; then
-    echo "FAIL  /pricing/, /docs/cloud/, /terms/ or /privacy/ built although PUBLIC_APP_ENABLED is not true"
+  if [ -e "$P" ] || [ -e "$C" ] || [ -e "$T" ] || [ -e "$V" ] || [ -e "$K" ]; then
+    echo "FAIL  an app page (/pricing/, /docs/cloud/, /terms/, /privacy/, /compare/ai-visibility-trackers/) built although PUBLIC_APP_ENABLED is not true"
     fail=1
   else
-    echo "PASS  /pricing/, /docs/cloud/, /terms/ and /privacy/ left out (PUBLIC_APP_ENABLED not true)"
+    echo "PASS  /pricing/, /docs/cloud/, /terms/, /privacy/ and /compare/ai-visibility-trackers/ left out (PUBLIC_APP_ENABLED not true)"
   fi
   # any built file: pages, sidebar, llms.txt, llms-full.txt, sitemap, scripts
-  if grep -rqE 'egeoagents\.com/(pricing|docs/cloud|terms|privacy)/|href="/(pricing|docs/cloud|terms|privacy)/' "$DIST"; then
+  if grep -rqE 'egeoagents\.com/(pricing|docs/cloud|terms|privacy|compare/ai-visibility-trackers)/|href="/(pricing|docs/cloud|terms|privacy|compare/ai-visibility-trackers)/' "$DIST"; then
     echo "FAIL  link, sidebar entry, sitemap or llms line for an app page built although PUBLIC_APP_ENABLED is not true"
     fail=1
   else
-    echo "PASS  no link, sidebar entry, sitemap or llms line for /pricing/, /docs/cloud/, /terms/ or /privacy/ (PUBLIC_APP_ENABLED not true)"
+    echo "PASS  no link, sidebar entry, sitemap or llms line for any app page (PUBLIC_APP_ENABLED not true)"
   fi
   if grep -rq 'app\.egeoagents\.com' "$DIST"; then
     echo "FAIL  link to app.egeoagents.com built although PUBLIC_APP_ENABLED is not true"

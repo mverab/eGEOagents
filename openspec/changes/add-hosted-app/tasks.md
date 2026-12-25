@@ -48,7 +48,7 @@
 - [x] 9.1 (PR on its own branch, merged separately) Pricing page and app links behind `PUBLIC_APP_ENABLED`; the free audit offers "Track this page weekly".
 - [x] 9.2 Docs: cloud quick start, self-hosting, API and MCP reference.
 - [ ] 9.3 Terms of service and privacy policy pages, with text approved by the owner. → drafts at `/terms/` and `/privacy/` behind `PUBLIC_APP_ENABLED`, linked from `/pricing/` and from the app (`EGEO_CLOUD_TERMS_URL`, `EGEO_CLOUD_PRIVACY_URL`); `site/verify.sh` fails a `PUBLIC_APP_ENABLED=true` build while they still have `[FILL: …]` or the draft notice. Open until the owner fills and approves them.
-- [ ] 9.4 Comparison pages updated with the paid plan (Otterly, Peec, Semrush, OpenSEO, Elmo).
+- [ ] 9.4 Comparison pages updated with the paid plan (Otterly, Peec, Semrush, OpenSEO, Elmo). → `/compare/ai-visibility-trackers/` (behind `PUBLIC_APP_ENABLED`, last verified 2026-12-25) and hosted-app notes on the track-citations guide and both compare pages. Open until the owner re-checks the Otterly.AI, Peec AI and Semrush figures in a browser (this environment could not load their pages; they come from search excerpts of the vendors' own pages).
 - [ ] 9.5 Launch: Show HN, Product Hunt, Indie Hackers, r/SEO, MCP directories, and the skills.sh posts (tasks 4.1–4.4 of `add-skills-sh-discoverability`).
 
 ## 10. Validation

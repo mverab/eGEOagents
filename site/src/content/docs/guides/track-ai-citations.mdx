@@ -17,7 +17,11 @@ head:
       }
 ---
 
-**Last verified: 2026-09-24.** E-GEO rewrites pages so answer engines can cite them. It does not ship its own citation tracker. This page covers how to measure the result: the free method we use ourselves, the open-source trackers, and the hosted tools.
+import { APP_ENABLED } from '../../../lib/hosted-app';
+
+**Last verified: 2026-09-24.** E-GEO rewrites pages so answer engines can cite them. The open-source CLI does not track citations across engines by itself. This page covers how to measure the result: the free method we use ourselves, the open-source trackers, and the hosted tools.
+
+{APP_ENABLED && <p>E-GEO also runs as a hosted app, <a href="/pricing/">Pro</a>, that does this tracking every week. It is described under <a href="#option-4--the-e-geo-hosted-app">Option 4</a>.</p>}
 
 ## Why measure citations at all
 
@@ -56,6 +60,11 @@ If you would rather not run anything, hosted tools track many prompts across eng
 - [AIclicks](https://aiclicks.io/) — AI visibility tracking; plans listed from $59/month.
 
 We have not benchmarked these against each other. Try two on the same 10 queries before committing.
+
+{APP_ENABLED && <>
+<h2 id="option-4--the-e-geo-hosted-app">Option 4 — The E-GEO hosted app</h2>
+<p><a href="/docs/cloud/">E-GEO Pro</a> runs your prompts on ChatGPT, Perplexity, Google AI Overviews and Gemini once a week through their APIs, with up to 5 competitor domains per project. Every rate shows its sample size and a 95% interval, and a failed call is stored as missing, never as "not cited". For prompts where an engine cites other pages and not yours, it offers section rewrites that pass the fidelity gate, then compares the runs before and after you deploy them. The code is MIT-licensed in the <a href="https://github.com/mverab/eGEOagents">E-GEO repository</a>, so you can also self-host it with your own keys. Prices and limits: <a href="/pricing/">pricing</a>. How it compares with Otterly.AI, Peec AI, Semrush, OpenSEO and Elmo: <a href="/compare/ai-visibility-trackers/">hosted AI visibility trackers compared</a>.</p>
+</>}
 
 ## Turn measurements into fixes
 
