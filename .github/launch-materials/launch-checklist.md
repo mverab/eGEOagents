@@ -1,3 +1,6 @@
+> **Superseded (2026-12-25). Do not post.** This 2026 open-source launch draft breaks the project's current rules:
+> aggregate scores, point estimates and unbacked claims. Use [`hosted-app/`](hosted-app/README.md) instead.
+
 # Launch Checklist
 
 Use this checklist to ensure everything is ready for the E-GEO launch.
