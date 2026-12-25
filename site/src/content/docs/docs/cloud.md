@@ -32,7 +32,8 @@ It is the open-source toolkit run for you. It reuses the same code as the `egeo`
 - **Numbers with their sample size.** Every metric shows how many answers it comes from, and every rate a 95% Wilson interval. A failed engine call is stored as missing, never as "not cited".
 - **Alerts.** An email when a prompt gains or loses a citation on an engine between two runs, and a weekly digest.
 - **Fixes.** Section rewrites for the prompts you lose, kept only if they pass the fidelity gate, then re-measured after you deploy them.
-- **History and export.** 12 months of runs on Pro, downloadable as CSV or JSON.
+- **Page audits.** The URL audit's technical checks and the 10 GEO features for any page on your domain, with JSON-LD built only from what the page says. The audits page shows how many are left this month.
+- **History and export.** 12 months of runs on Pro. Each project's answers download as CSV, and everything as JSON.
 - **API and MCP.** The same data for your own scripts and for AI assistants.
 
 ## Quick start
@@ -63,15 +64,39 @@ After you publish a fix, mark it as deployed. The app then compares the prompt's
 
 ## API and MCP access
 
-- **Tokens.** Create API tokens in your account settings. Each token belongs to one account and reads only that account's data. The app stores only a hash of each token, so it is shown once; revoke it at any time.
-- **REST API.** Endpoints for projects, visibility, citations and fixes. Send the token as a bearer token.
-- **MCP server.** The app serves MCP over streamable HTTP at `/mcp` (`https://app.egeoagents.com/mcp` on the hosted app), with the same tokens. Its tools mirror the REST endpoints, so an AI assistant can read your visibility, citations and fixes.
+- **Tokens.** Create API tokens on the account page, up to 10 active at once. Each token belongs to one account and reads only that account's data; another account's project answers `404` with no data. The app stores only a SHA-256 hash of each token, so a token is shown once, when you create it. Revoke it at any time.
+- **REST API.** Under `/api/v1` (`https://app.egeoagents.com/api/v1` on the hosted app). Send the token as `Authorization: Bearer egeo_...`. Responses are JSON; errors are `{"error": {"code": ..., "message": ...}}`.
+- **MCP server.** At `/mcp` (`https://app.egeoagents.com/mcp`), over Streamable HTTP, with the same tokens. It is stateless and supports MCP protocol versions 2025-03-26, 2025-06-18 and 2025-11-25.
+
+| REST (`/api/v1`) | MCP tool | What it returns or does |
+|---|---|---|
+| `GET /projects` | `list_projects` | Your projects with their domain, brand terms, and prompt and competitor counts |
+| `GET /projects/{id}` | `get_project` | One project with its prompts and competitors |
+| `GET /projects/{id}/visibility?days=28` | `get_visibility` | Citation rate, visibility rate, share of voice and position per engine and per competitor, each with `k`, `n`, a 95% interval and the missing answers |
+| `GET /projects/{id}/prompts/{prompt_id}/answers` | `get_prompt_answers` | The latest answers for a prompt, with the URLs and domains they cite |
+| `GET /projects/{id}/runs?limit=10` | `list_runs` | Recent runs with their status and, for a skipped run, the reason |
+| `POST /projects/{id}/runs` | `queue_run` | Queues a manual run: `202`; `402` without a plan, `409` when a run is already queued or running, `429` at the monthly cap |
+| `GET /projects/{id}/fixes` | `list_fixes` | Fix candidates with the engines and cited URLs, the fixes you requested, and the fixes left this month |
+| `GET /projects/{id}/fixes/{fix_id}` | `get_fix` | One fix. The proposed text appears only if it passed the fidelity check; once deployed, the observational before/after comparison |
+| `POST /projects/{id}/fixes` with `{"prompt_id", "page_url"}` | `request_fix` | Queues a fix: `202`; `402` without a plan, `429` at the monthly cap, `503` when fixes are not configured |
+
+For example, to read a project's visibility:
+
+```bash
+curl -H "Authorization: Bearer egeo_..." "https://app.egeoagents.com/api/v1/projects/<id>/visibility?days=28"
+```
+
+To add the MCP server to Claude Code:
+
+```bash
+claude mcp add --transport http egeo https://app.egeoagents.com/mcp --header "Authorization: Bearer egeo_..."
+```
 
 This MCP server is separate from [MCP-based validation](/docs/mcp-server/), where the Claude Code workflow uses other MCP servers.
 
 ## Self-hosting
 
-The app runs on your own server with your own engine keys, for free. The code is in the [repository](https://github.com/mverab/eGEOagents): `cloud/` holds the app (web pages, API, MCP server and the worker that runs the schedule), and `deploy/cloud/` holds the Dockerfile, a Compose file with the `web` and `worker` services and `.env.example`. Data lives in SQLite.
+The app runs on your own server with your own engine keys, for free. The code is in the [repository](https://github.com/mverab/eGEOagents): `cloud/` holds the app (web pages, API, MCP server and the worker that runs the schedule), and `deploy/cloud/` holds the Dockerfile, a Compose file with the `web` and `worker` services, `.env.example`, systemd units for a server without Docker, and the [runbook](https://github.com/mverab/eGEOagents/blob/main/deploy/cloud/README.md) (backups, restore, key rotation, health checks). Data lives in SQLite.
 
 ```bash
 git clone https://github.com/mverab/eGEOagents
@@ -88,7 +113,9 @@ docker compose up -d
 | `PERPLEXITY_API_KEY` | Perplexity answers through the Sonar API |
 | `GEMINI_API_KEY` | Gemini answers with Google Search grounding |
 | `GOANYAPI_API_KEY` | Google AI Overviews, through the search-results provider the `ai_overview` collector already uses |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Billing. Leave them unset to turn billing off |
+| `TYPESAFE_API_KEY`, with `OPENAI_API_KEY` | Fixes: the rewriter and the fidelity judge. Without them, the fixes page says fixes are not configured |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | Billing. All three turn it on; leave them unset to keep billing off |
+| `EGEO_CLOUD_TERMS_URL`, `EGEO_CLOUD_PRIVACY_URL` | Links to your terms and privacy policy in the footer and on sign-in. Empty hides them |
 
 - **Billing off.** Without Stripe keys, billing is off: every signed-in user can create projects and run tracking with every feature, and no subscription is needed.
 - **Email.** Sign-in links need an email provider. Without one, the app uses its console mailer and writes sign-in links to the web service's log, which is enough for one person or for testing.
