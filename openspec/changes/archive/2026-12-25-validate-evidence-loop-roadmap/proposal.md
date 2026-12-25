@@ -1,3 +1,14 @@
+> **Archived as superseded (2026-12-24), not as implemented.** On 2026-12-24 the owner decided to
+> stop gating the product on adoption evidence and to build the hosted app now
+> (`add-hosted-app`). Done before that, and kept: the baseline (tasks 1.1–1.8,
+> `docs/baseline-evidence-loop-2026-09-11.md`, #36, #37). Not pursued: the pilot and its gates
+> (2.x), and the conditional planning and post-release gates (3.x, 4.x). Several of its
+> measurement requirements now live in the hosted app instead: missing answers kept apart from
+> "not cited", rates shown with their sample size and interval, and before/after comparisons
+> labelled observational. The draft pilot packet stays in `docs/pilot/` for reference. The
+> checklist in `tasks.md` is left as it was. Archived with `--skip-specs`: the
+> `evidence-loop-validation` planning spec is not added to `openspec/specs/`.
+
 # Change: Validate the Evidence Loop roadmap before expanding the product
 
 ## Why

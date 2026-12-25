@@ -1,5 +1,5 @@
 ## 0. Housekeeping
-- [ ] 0.1 Archive `validate-evidence-loop-roadmap` with `--skip-specs` and a note that the owner superseded it on 2026-12-24.
+- [x] 0.1 Archive `validate-evidence-loop-roadmap` with `--skip-specs` and a note that the owner superseded it on 2026-12-24.
 
 ## 1. Platform skeleton (the other sections start after this one)
 - [x] 1.1 `cloud/` app factory, settings from the environment, health endpoint and base layout.
