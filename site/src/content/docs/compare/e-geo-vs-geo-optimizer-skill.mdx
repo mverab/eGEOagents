@@ -25,6 +25,8 @@ head:
       }
 ---
 
+import { APP_ENABLED } from '../../../lib/hosted-app';
+
 **Last verified: 2026-09-24.** This comparison is written by the E-GEO maintainers. A GEO tool that misrepresents competitors would be committing reputational suicide, so we keep this honest: geo-optimizer-skill is more popular and has broader scoring coverage. Here is where each tool wins.
 
 ## At a glance
@@ -47,7 +49,7 @@ head:
 
 - **Popularity and community**: 895 stars vs 194 — roughly 4.6× the community, which usually means more issues triaged and more battle-testing.
 - **Audit breadth**: 47 scoring methods vs E-GEO's 10 features. If you want the most granular site audit score, it wins.
-- **Citation tracking built in**: `geo citations` checks whether ChatGPT/Perplexity actually cite your domain, and `geo monitor` / `geo track` keep a history. E-GEO does not ship an equivalent command today.
+- **Citation tracking built in**: `geo citations` checks whether ChatGPT/Perplexity actually cite your domain, and `geo monitor` / `geo track` keep a history. E-GEO's CLI does not ship an equivalent command today.{APP_ENABLED && <> E-GEO's paid hosted app, <a href="/pricing/">Pro</a>, tracks citations weekly on four engines; see <a href="/compare/ai-visibility-trackers/">hosted AI visibility trackers compared</a>.</>}
 - **Astro integration**: if your site is Astro, it plugs directly into your framework. E-GEO has no framework integration.
 
 ## Where E-GEO is stronger
