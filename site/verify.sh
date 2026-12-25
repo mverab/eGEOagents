@@ -82,6 +82,8 @@ fi
 APP_SIGNUP='https://app.egeoagents.com/signup?utm_source=egeoagents'
 P="$DIST/pricing/index.html"
 C="$DIST/docs/cloud/index.html"
+T="$DIST/terms/index.html"
+V="$DIST/privacy/index.html"
 if [ "${PUBLIC_APP_ENABLED:-}" = "true" ]; then
   check "$P" "pricing page built (PUBLIC_APP_ENABLED=true)"
   check "$C" "hosted app docs page built (PUBLIC_APP_ENABLED=true)"
@@ -106,6 +108,26 @@ if [ "${PUBLIC_APP_ENABLED:-}" = "true" ]; then
   for text in 'Being launched' '/mcp' 'deploy/cloud/' 'billing is off' 'email link'; do
     grep_check "$text" "$C" "/docs/cloud/ has: $text"
   done
+  # terms of service and privacy policy (task 9.3): built, linked from /pricing/, and
+  # approved: the owner fills every [FILL: ...] and removes the draft notice before launch
+  check "$T" "terms of service built (PUBLIC_APP_ENABLED=true)"
+  check "$V" "privacy policy built (PUBLIC_APP_ENABLED=true)"
+  for path in /terms/ /privacy/; do
+    grep_check "<loc>https://egeoagents.com$path</loc>" "$DIST/sitemap-0.xml" "sitemap lists $path"
+    grep_check "href=\"$path\"" "$P" "/pricing/ links $path"
+  done
+  for text in 'egeo_session' 'Stripe' 'Perplexity' 'GoAnyAPI' 'TypeSafe' '14 backups' 'Download all your data'; do
+    grep_check "$text" "$V" "/privacy/ has: $text"
+  done
+  for text in 'customer portal' '7 days' 'observational' 'MIT license'; do
+    grep_check "$text" "$T" "/terms/ has: $text"
+  done
+  if grep -qE '\[FILL|Draft for the owner' "$T" "$V" 2>/dev/null; then
+    echo "FAIL  /terms/ or /privacy/ still has [FILL: ...] placeholders or the draft notice: the owner must approve the text before PUBLIC_APP_ENABLED=true"
+    fail=1
+  else
+    echo "PASS  /terms/ and /privacy/ have no placeholders or draft notice"
+  fi
   if [ "${PUBLIC_AUDIT_ENABLED:-}" = "true" ]; then
     if grep -q 'Track this page weekly' "$DIST/index.html" "$DIST"/_astro/*.js 2>/dev/null; then
       echo "PASS  audit report script renders 'Track this page weekly'"
@@ -144,18 +166,18 @@ PY
     fi
   fi
 else
-  if [ -e "$P" ] || [ -e "$C" ]; then
-    echo "FAIL  /pricing/ or /docs/cloud/ built although PUBLIC_APP_ENABLED is not true"
+  if [ -e "$P" ] || [ -e "$C" ] || [ -e "$T" ] || [ -e "$V" ]; then
+    echo "FAIL  /pricing/, /docs/cloud/, /terms/ or /privacy/ built although PUBLIC_APP_ENABLED is not true"
     fail=1
   else
-    echo "PASS  /pricing/ and /docs/cloud/ left out (PUBLIC_APP_ENABLED not true)"
+    echo "PASS  /pricing/, /docs/cloud/, /terms/ and /privacy/ left out (PUBLIC_APP_ENABLED not true)"
   fi
   # any built file: pages, sidebar, llms.txt, llms-full.txt, sitemap, scripts
-  if grep -rqE 'egeoagents\.com/(pricing|docs/cloud)/|href="/(pricing|docs/cloud)/' "$DIST"; then
-    echo "FAIL  link, sidebar entry, sitemap or llms line for /pricing/ or /docs/cloud/ built although PUBLIC_APP_ENABLED is not true"
+  if grep -rqE 'egeoagents\.com/(pricing|docs/cloud|terms|privacy)/|href="/(pricing|docs/cloud|terms|privacy)/' "$DIST"; then
+    echo "FAIL  link, sidebar entry, sitemap or llms line for an app page built although PUBLIC_APP_ENABLED is not true"
     fail=1
   else
-    echo "PASS  no link, sidebar entry, sitemap or llms line for /pricing/ or /docs/cloud/ (PUBLIC_APP_ENABLED not true)"
+    echo "PASS  no link, sidebar entry, sitemap or llms line for /pricing/, /docs/cloud/, /terms/ or /privacy/ (PUBLIC_APP_ENABLED not true)"
   fi
   if grep -rq 'app\.egeoagents\.com' "$DIST"; then
     echo "FAIL  link to app.egeoagents.com built although PUBLIC_APP_ENABLED is not true"

@@ -11,7 +11,7 @@ const AUDIT_DOCS_IDS = ['docs/url-audit'];
 // The hosted app's pricing page and docs page ship only when the app is live
 // (PUBLIC_APP_ENABLED, same mechanism; see astro.config.mjs and src/lib/hosted-app.ts).
 const appEnabled = process.env.PUBLIC_APP_ENABLED === 'true';
-const APP_DOCS_IDS = ['pricing', 'docs/cloud'];
+const APP_DOCS_IDS = ['pricing', 'docs/cloud', 'terms', 'privacy'];
 
 const gatedIds = [...(auditEnabled ? [] : AUDIT_DOCS_IDS), ...(appEnabled ? [] : APP_DOCS_IDS)];
 

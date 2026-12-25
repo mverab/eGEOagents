@@ -78,7 +78,8 @@ def create_app(
     app.state.settings, app.state.mailer, app.state.clock = settings, mailer, clock
     templates = Jinja2Templates(directory=str(HERE / "templates"))
     templates.env.globals.update(app_name=settings.app_name, billing_enabled=settings.billing_enabled,
-                                 base_url=settings.base_url.rstrip("/"))
+                                 base_url=settings.base_url.rstrip("/"),
+                                 terms_url=settings.terms_url, privacy_url=settings.privacy_url)
     templates.env.filters["rate"] = dashboard.format_rate
     templates.env.filters["rate_cell"] = dashboard.rate_cell
     templates.env.filters["when"] = dashboard.when

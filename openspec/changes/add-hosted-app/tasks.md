@@ -45,9 +45,9 @@
 - [x] 8.3 Runbook: deploy, rotate keys, restore, cost alarms.
 
 ## 9. Site and launch
-- [ ] 9.1 (PR on its own branch, merged separately) Pricing page and app links behind `PUBLIC_APP_ENABLED`; the free audit offers "Track this page weekly".
+- [x] 9.1 (PR on its own branch, merged separately) Pricing page and app links behind `PUBLIC_APP_ENABLED`; the free audit offers "Track this page weekly".
 - [ ] 9.2 Docs: cloud quick start, self-hosting, API and MCP reference.
-- [ ] 9.3 Terms of service and privacy policy pages, with text approved by the owner.
+- [ ] 9.3 Terms of service and privacy policy pages, with text approved by the owner. → drafts at `/terms/` and `/privacy/` behind `PUBLIC_APP_ENABLED`, linked from `/pricing/` and from the app (`EGEO_CLOUD_TERMS_URL`, `EGEO_CLOUD_PRIVACY_URL`); `site/verify.sh` fails a `PUBLIC_APP_ENABLED=true` build while they still have `[FILL: …]` or the draft notice. Open until the owner fills and approves them.
 - [ ] 9.4 Comparison pages updated with the paid plan (Otterly, Peec, Semrush, OpenSEO, Elmo).
 - [ ] 9.5 Launch: Show HN, Product Hunt, Indie Hackers, r/SEO, MCP directories, and the skills.sh posts (tasks 4.1–4.4 of `add-skills-sh-discoverability`).
 

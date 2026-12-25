@@ -93,4 +93,4 @@ docker compose up -d
 - **Billing off.** Without Stripe keys, billing is off: every signed-in user can create projects and run tracking with every feature, and no subscription is needed.
 - **Email.** Sign-in links need an email provider. Without one, the app uses its console mailer and writes sign-in links to the web service's log, which is enough for one person or for testing.
 - **Costs.** You pay the engine providers directly. A per-account monthly quota and a service-wide daily budget cap the spend; set both in `.env`.
-- **Privacy.** The only personal data the app stores is each user's email address. Users can export their data as JSON and delete their account. The app loads no third-party trackers.
+- **Privacy.** About each user, the app stores the email address, sign-in times and, with billing on, the Stripe IDs of the subscription. Users can export their data as JSON and delete their account. The app loads no third-party trackers. The hosted app's [privacy policy](/privacy/) lists everything it stores; a self-hosted instance links its own with `EGEO_CLOUD_TERMS_URL` and `EGEO_CLOUD_PRIVACY_URL`.

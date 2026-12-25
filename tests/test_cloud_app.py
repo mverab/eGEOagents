@@ -110,6 +110,20 @@ def test_split_sql_keeps_triggers_whole() -> None:
 # ---- sign-in ------------------------------------------------------------------------------
 
 
+def test_terms_and_privacy_links_are_optional(tmp_path: Path) -> None:
+    plain = TestClient(create_app(Settings(db_path=str(tmp_path / "a.sqlite3")), mailer=ConsoleMailer()))
+    page = plain.get("/login").text
+    assert "Terms" not in page and "privacy policy" not in page
+    settings = Settings(db_path=str(tmp_path / "b.sqlite3"),
+                        terms_url="https://example.com/terms/", privacy_url="https://example.com/privacy/")
+    page = TestClient(create_app(settings, mailer=ConsoleMailer())).get("/login").text
+    assert '<a href="https://example.com/terms/">Terms</a>' in page
+    assert '<a href="https://example.com/privacy/">Privacy</a>' in page
+    assert "you agree to the" in page
+    env_settings = Settings.from_env({"EGEO_CLOUD_TERMS_URL": "https://t", "EGEO_CLOUD_PRIVACY_URL": "https://p"})
+    assert (env_settings.terms_url, env_settings.privacy_url) == ("https://t", "https://p")
+
+
 def test_health(env: Env) -> None:
     assert env.client().get("/healthz").json() == {"status": "ok"}
 

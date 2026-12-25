@@ -12,11 +12,11 @@ const ogImage = 'https://egeoagents.com/og-image.png';
 const auditEnabled = process.env.PUBLIC_AUDIT_ENABLED === 'true';
 const AUDIT_DOCS_PATH = '/docs/url-audit/';
 
-// Hosted app (openspec add-hosted-app): /pricing/, /docs/cloud/, their sidebar entries,
+// Hosted app (openspec add-hosted-app): /pricing/, /docs/cloud/, /terms/, /privacy/, their sidebar entries,
 // their llms.txt and llms-full.txt lines and every link to app.egeoagents.com ship only
 // when the app is live. Same mechanism as the audit; verify.sh checks both states.
 const appEnabled = process.env.PUBLIC_APP_ENABLED === 'true';
-const APP_PATHS = ['/pricing/', '/docs/cloud/'];
+const APP_PATHS = ['/pricing/', '/docs/cloud/', '/terms/', '/privacy/'];
 
 /** Paths whose lines are removed from the built llms.txt and llms-full.txt. */
 const gatedPaths = [...(auditEnabled ? [] : [AUDIT_DOCS_PATH]), ...(appEnabled ? [] : APP_PATHS)];
