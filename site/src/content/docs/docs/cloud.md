@@ -114,7 +114,8 @@ docker compose up -d
 | `GEMINI_API_KEY` | Gemini answers with Google Search grounding |
 | `GOANYAPI_API_KEY` | Google AI Overviews, through the search-results provider the `ai_overview` collector already uses |
 | `TYPESAFE_API_KEY`, with `OPENAI_API_KEY` | Fixes: the rewriter and the fidelity judge. Without them, the fixes page says fixes are not configured |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | Billing. All three turn it on; leave them unset to keep billing off |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | Billing. All three turn it on; leave them unset to keep billing off. `STRIPE_PRICE_ID` is the monthly price |
+| `STRIPE_PRICE_ID_YEARLY` | Optional yearly price. Set, the billing page offers monthly or yearly billing |
 | `EGEO_CLOUD_TERMS_URL`, `EGEO_CLOUD_PRIVACY_URL` | Links to your terms and privacy policy in the footer and on sign-in. Empty hides them |
 
 - **Billing off.** Without Stripe keys, billing is off: every signed-in user can create projects and run tracking with every feature, and no subscription is needed.

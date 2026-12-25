@@ -108,7 +108,8 @@ The main ones:
 | `OPENAI_API_KEY`, `PERPLEXITY_API_KEY`, `GEMINI_API_KEY`, `GOANYAPI_API_KEY` | | One per engine; an engine is on when its key is set |
 | `TYPESAFE_API_KEY` (+ `OPENAI_API_KEY`) | | Fixes (fidelity judge and rewriter); `GEO_EVAL_MOCK=1` for an offline demo |
 | `EGEO_CLOUD_DAILY_BUDGET_USD`, `EGEO_CLOUD_ACCOUNT_MONTHLY_USD` | `20`, `15` | Cost caps; a run that does not fit is skipped with the reason |
-| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | | All three turn billing on |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | | All three turn billing on; the price is monthly |
+| `STRIPE_PRICE_ID_YEARLY` | | Optional yearly price; the billing page then offers monthly or yearly |
 | `EGEO_CLOUD_TERMS_URL`, `EGEO_CLOUD_PRIVACY_URL` | | Links in the footer and on sign-in; empty hides them |
 
 ## API and MCP

@@ -16,7 +16,7 @@ Stripe ──webhook──▶ https://app.egeoagents.com/stripe/webhook
 
 | Item | Where it goes |
 |---|---|
-| Stripe account: product "Pro" with a monthly price, Customer Portal enabled, webhook endpoint `https://app.egeoagents.com/stripe/webhook` with the events below | `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` |
+| Stripe account: product "Pro" with the prices under [Prices](#prices), Customer Portal enabled, webhook endpoint `https://app.egeoagents.com/stripe/webhook` with the events below | `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_PRICE_ID_YEARLY`, `STRIPE_WEBHOOK_SECRET` |
 | SMTP provider (any) and a sender on egeoagents.com (SPF/DKIM set up) | `EGEO_CLOUD_SMTP_*`, `EGEO_CLOUD_MAIL_FROM` |
 | Engine keys and a monthly budget | `OPENAI_API_KEY`, `PERPLEXITY_API_KEY`, `GEMINI_API_KEY`, `GOANYAPI_API_KEY`, `EGEO_CLOUD_DAILY_BUDGET_USD`, `EGEO_CLOUD_ACCOUNT_MONTHLY_USD` |
 | Fixes: TypeSafe key (fidelity judge); the rewriter uses `OPENAI_API_KEY` | `TYPESAFE_API_KEY` |
@@ -26,6 +26,22 @@ Stripe ──webhook──▶ https://app.egeoagents.com/stripe/webhook
 Stripe webhook events to send: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid` and `invoice.payment_failed` (the list is `cloud.billing.HANDLED_EVENTS`).
 
 Every variable is listed in [`.env.example`](.env.example). With no Stripe keys, billing is off and every feature is available (self-hosting).
+
+## Prices
+
+The [pricing page](https://egeoagents.com/pricing/) promises $29/month as a founding price for the first 100 customers, kept while the subscription stays active, then $49/month. Yearly billing costs 10× the monthly price. In Stripe, create four recurring prices on the "Pro" product, in USD:
+
+| Price | Amount | Interval |
+|---|---|---|
+| Founding, monthly | $29 | month |
+| Founding, yearly | $290 | year |
+| List, monthly | $49 | month |
+| List, yearly | $490 | year |
+
+1. **At launch.** Set `STRIPE_PRICE_ID` to the founding monthly price and `STRIPE_PRICE_ID_YEARLY` to the founding yearly price. Restart `web`. The billing page then offers both intervals; without `STRIPE_PRICE_ID_YEARLY` it offers monthly only.
+2. **Count founding customers** in the Stripe Dashboard: open each founding price and count its active subscriptions. Count monthly and yearly together.
+3. **At the 100th**, set both variables to the list prices and restart `web`. A Stripe subscription keeps the price it was created with, so founding customers keep $29 or $290 until they cancel. Someone who cancels and subscribes again gets the price set at that time, as the pricing page says.
+4. **Customer Portal.** Allow cancelling, updating the payment method and viewing invoices. Leave switching plans off: a switch would move a founding customer to whatever price the portal offers.
 
 ## Deploy without Docker (owner VPS)
 

@@ -89,12 +89,19 @@ A user SHALL be able to audit a page on a project's domain: the URL audit's chec
 
 ### Requirement: One Paid Plan Billed With Stripe
 
-Paid access SHALL come from a Stripe subscription. Plan status SHALL change only through Stripe webhooks whose signatures verify, and an event id already processed SHALL be ignored.
+Paid access SHALL come from a Stripe subscription. Plan status SHALL change only through Stripe webhooks whose signatures verify, and an event id already processed SHALL be ignored. The plan SHALL be billed monthly, and also yearly when the operator configures a yearly price; the billing interval SHALL not change the quotas.
 
 #### Scenario: Completed checkout activates the plan
 
 - **WHEN** a verified `checkout.session.completed` webhook arrives for an account
 - **THEN** the account's plan becomes active with the Pro quotas
+
+#### Scenario: Yearly billing
+
+- **WHEN** a yearly price is configured and a user chooses yearly billing
+- **THEN** checkout uses the yearly price, and the completed subscription activates the same Pro quotas as the monthly one
+- **WHEN** no yearly price is configured
+- **THEN** the billing page offers monthly billing only and a request for yearly billing is refused
 
 #### Scenario: Unverified or repeated webhook
 
