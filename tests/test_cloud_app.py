@@ -95,7 +95,7 @@ def env(tmp_path: Path) -> Env:
 
 def test_migrations_apply_once(tmp_path: Path) -> None:
     conn = cloud_db.connect(str(tmp_path / "m.sqlite3"))
-    assert cloud_db.migrate(conn) == ["0001_init"]
+    assert cloud_db.migrate(conn) == ["0001_init", "0002_notifications_fixes", "0003_audits"]
     assert cloud_db.migrate(conn) == []
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
     assert {"accounts", "login_tokens", "sessions", "projects", "prompts", "answers", "usage"} <= tables

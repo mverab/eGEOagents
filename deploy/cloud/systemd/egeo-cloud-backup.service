@@ -1,0 +1,8 @@
+[Unit]
+Description=E-GEO Cloud database backup
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.local/share/egeo-cloud/cloud.env
+WorkingDirectory=%h/.local/share/egeo-cloud/app
+ExecStart=%h/.local/share/egeo-cloud/venv/bin/python -m cloud backup %h/.local/share/egeo-cloud/backups 14

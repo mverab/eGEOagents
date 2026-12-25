@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Fix · {{ project.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<p><a href="/projects/{{ project.id }}/fixes">← Fixes</a></p>
+<h1>{{ fix.prompt }}</h1>
+<p class="muted">Page: {{ fix.page_url }} · requested {{ fix.created_at|when }}</p>
+
+{% if fix.status in ("queued", "running") %}
+<p class="notice">This fix is being prepared. Reload in a minute.</p>
+{% elif fix.status == "rewritten" %}
+<p class="notice">This rewrite passed the fidelity check{% if fix.attempts == 2 %} on the repair attempt{% endif %}. Review it, publish it on your page, then mark it deployed.</p>
+{% elif fix.status == "withheld" %}
+<p class="error">Withheld: the rewrite still failed the fidelity check after one repair attempt, so it is not offered.</p>
+{% if fix.violations %}<ul>{% for v in fix.violations %}<li><code>{{ v }}</code></li>{% endfor %}</ul>{% endif %}
+{% elif fix.status == "no_fix" %}
+<p class="notice">No fix proposed ({{ fix.outcome }}).{% if fix.outcome == "rejected_worse" %} The rewrite did not answer the prompt better than the current text.{% elif fix.outcome == "no_change_proposed" %} The rewriter kept the section as it is.{% endif %}</p>
+{% else %}
+<p class="error">The fix could not be prepared{% if fix.report.reasons %}: {{ fix.report.reasons|join("; ") }}{% endif %}. It does not count toward your monthly fixes.</p>
+{% endif %}
+
+{% if fix.report.offpage %}
+<p class="muted">Your current text already competes with the cited pages; the gap may be off-page (links and mentions elsewhere).</p>
+{% endif %}
+
+{% if fix.status == "rewritten" %}
+<h2>Section{% if fix.section_heading %}: {{ fix.section_heading }}{% endif %}</h2>
+<div class="compare">
+  <div><h3>Current</h3><pre>{{ fix.original_text }}</pre></div>
+  <div><h3>Proposed</h3><pre>{{ fix.rewritten_text }}</pre></div>
+</div>
+{% if not fix.deployed_at %}
+<form method="post" action="/projects/{{ project.id }}/fixes/{{ fix.id }}/deployed">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button type="submit">I published this change</button>
+</form>
+{% endif %}
+{% endif %}
+
+{% if comparison %}
+<h2>Before and after (observational)</h2>
+<p class="muted">Deployed {{ fix.deployed_at|when }}. {{ comparison.note }}</p>
+<table>
+  <thead><tr><th></th><th>Before</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>Cited</td><td>{{ comparison.before.citation_rate|rate }}</td><td>{{ comparison.after.citation_rate|rate }}</td></tr>
+    <tr><td>Cited or mentioned</td><td>{{ comparison.before.visibility_rate|rate }}</td><td>{{ comparison.after.visibility_rate|rate }}</td></tr>
+    <tr><td>Answers</td><td>{{ comparison.before.n }}</td><td>{{ comparison.after.n }}</td></tr>
+  </tbody>
+</table>
+{% endif %}
+
+{% if fix.sources %}
+<details><summary>Pages compared ({{ fix.sources|length }})</summary>
+  <ol>{% for u in fix.sources %}<li>{{ u }}</li>{% endfor %}</ol>
+</details>
+{% endif %}
+{% endblock %}

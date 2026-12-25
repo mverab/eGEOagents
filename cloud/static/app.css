@@ -29,3 +29,30 @@ th, td { text-align: left; padding: .5rem; border-bottom: 1px solid var(--line);
 .list { list-style: none; padding: 0; }
 .list li { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; border-bottom: 1px solid var(--line); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+h3 { font-size: 1.05rem; margin-top: 1.5rem; }
+tr.total td { font-weight: 600; }
+.trend { width: 100%; max-width: 640px; height: auto; display: block; }
+.answer { border-top: 1px solid var(--line); padding-top: .5rem; }
+.tags { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .4rem; }
+.tags li { padding: .15rem .5rem; border-radius: 999px; background: #f1f3f5; font-size: .9rem; }
+.tags li.cited { background: #e3f4e8; }
+.tags li.mentioned { background: #fff4d6; }
+.answer-text { white-space: pre-wrap; }
+button[disabled] { opacity: .5; cursor: not-allowed; }
+.candidate { border: 1px solid var(--line); border-radius: 8px; padding: .75rem; margin-bottom: .75rem; }
+.candidate.selected { border-color: var(--accent); }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+.compare pre { white-space: pre-wrap; background: #f6f8fa; padding: .75rem; border-radius: 6px; font-size: .9rem; }
+label input[type=checkbox] { width: auto; margin-right: .4rem; }
+@media (max-width: 720px) { .compare { grid-template-columns: 1fr; } }
+.detail { display: block; color: var(--muted); font-size: .8rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; }
+.badge { display: inline-block; padding: .1rem .5rem; border-radius: 999px; font-size: .8rem; background: #eef0f3; }
+.badge-pass { background: #e3f4ea; color: #1d6b3c; }
+.badge-fail { background: #fde8e8; color: #9b1c1c; }
+.badge-unverifiable { background: #fff4d6; color: #7a5300; }
+.bar { display: inline-block; width: 60px; height: .5rem; border-radius: 4px; vertical-align: middle;
+  background: linear-gradient(to right, var(--accent) var(--w), #e6e9ed var(--w)); }
+pre.code { white-space: pre-wrap; background: #f6f8fa; padding: .75rem; border-radius: 6px; font-size: .85rem; overflow-x: auto; }
+.error-text { color: #9b1c1c; }
+form.row input[name=page_url] { flex: 1; min-width: 16rem; }

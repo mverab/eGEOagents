@@ -6,6 +6,55 @@
 {% include "_quota.html" %}
 
 <section>
+  <h2>Emails</h2>
+  <form method="post" action="/account/emails" class="stack narrow">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label><input type="checkbox" name="digest" {% if account.digest_emails %}checked{% endif %}> Weekly digest after each scheduled run</label>
+    <label><input type="checkbox" name="alerts" {% if account.alert_emails %}checked{% endif %}> Alert when a prompt gains or loses a citation</label>
+    <button type="submit">Save</button>
+  </form>
+</section>
+
+<section id="api">
+  <h2>API and MCP</h2>
+  <p class="muted">Tokens let scripts and AI assistants read your projects and queue runs and fixes:
+  REST at <code>{{ base_url }}/api/v1</code> and MCP at <code>{{ base_url }}/mcp</code>, with the header
+  <code>Authorization: Bearer &lt;token&gt;</code>. Up to {{ max_tokens }} active tokens.</p>
+  {% if token_error %}<p class="error">{{ token_error }}</p>{% endif %}
+  {% if new_token %}
+  <div class="notice">
+    <p><strong>Copy this token now.</strong> It is shown only once; we store only a hash of it.</p>
+    <pre class="code">{{ new_token.token }}</pre>
+  </div>
+  {% endif %}
+  <form method="post" action="/account/tokens" class="row">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input name="name" aria-label="Token name" placeholder="What it is for, e.g. Claude Desktop" maxlength="60">
+    <button type="submit">Create token</button>
+  </form>
+  {% if api_tokens %}
+  <table>
+    <thead><tr><th>Name</th><th>Created</th><th>Last used</th><th></th></tr></thead>
+    <tbody>
+    {% for t in api_tokens %}
+      <tr>
+        <td>{{ t.name }}</td>
+        <td>{{ t.created_at|when }}</td>
+        <td>{{ t.last_used_at|when if t.last_used_at else "never" }}</td>
+        <td>{% if t.active %}
+          <form method="post" action="/account/tokens/{{ t.id }}/revoke" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="link danger">Revoke</button>
+          </form>
+        {% else %}revoked {{ t.revoked_at|when }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section>
   <h2>Your data</h2>
   <p><a href="/account/export">Download all your data (JSON)</a></p>
 </section>
