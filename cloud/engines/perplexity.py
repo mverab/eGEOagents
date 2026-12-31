@@ -162,7 +162,7 @@ class PerplexityEngine:
                 self.transport,
                 "POST",
                 API_URL,
-                {"Authorization": f"Bearer {self.api_key}"},
+                {"Authorization": f"Bearer {self.api_key}", "X-Pplx-Integration": "egeoagents"},
                 self.request_body(prompt),
                 self.timeout,
             )
