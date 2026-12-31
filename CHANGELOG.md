@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Perplexity cloud engine (`cloud/engines/perplexity.py`): send `X-Pplx-Integration: egeoagents` attribution header on requests to `https://api.perplexity.ai/chat/completions`.
+
 ## [2.5.5] - 2026-12-24
 
 ### Changed
